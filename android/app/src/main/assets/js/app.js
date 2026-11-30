@@ -1418,7 +1418,6 @@ function switchTab(tabId, options = {}) {
 
     if (tabId === 'tab-mypage') {
         applyBodyProfileToInputs(); // 저장하지 않고 나갔던 입력값은 지우고 지금 신체 정보로 다시 채운다
-        fillGoalForm();
         renderMyPage();
     }
     if (tabId === 'tab-body') {
@@ -2428,7 +2427,6 @@ async function saveDietPeriod(event) {
     };
 
     await saveStoredValue('dietGoal', dietGoal);
-    fillGoalForm();
     renderDietSection();
     renderMyPage();
     showToast('다이어트 기간을 저장했어요.');
@@ -2536,8 +2534,8 @@ function createExerciseLogRow(entry, dateStr) {
     const alarmButton = document.createElement('button');
     alarmButton.type = 'button';
     alarmButton.className = hasAlarm
-        ? 'block max-w-full truncate text-left text-[10px] font-bold text-brand-600 dark:text-brand-300'
-        : 'block max-w-full truncate text-left text-[10px] font-bold text-slate-400 dark:text-slate-500';
+        ? 'block max-w-full truncate text-left text-[11px] font-bold text-brand-600 dark:text-brand-300'
+        : 'block max-w-full truncate text-left text-[11px] font-bold text-slate-400 dark:text-slate-500';
     alarmButton.appendChild(createIcon('fa-regular fa-bell mr-0.5'));
     alarmButton.append(hasAlarm ? formatAlarmTimeKorean(entry.alarmTime) : '알림 설정');
     if (hasAlarm && repeatDays.length > 0) {
@@ -2990,58 +2988,13 @@ function renderMyPage() {
     setText('statBurnedKcal', `${stats.burnedKcal.toLocaleString()} kcal`);
 }
 
-function fillGoalForm() {
-    if (dietGoal === null) {
-        // 목표가 없으면 다른 계정의 값이 남지 않도록 입력칸을 비운다
-        ['goalTargetWeight', 'goalStartDate', 'goalEndDate'].forEach(elementId => {
-            document.getElementById(elementId).value = '';
-        });
-        document.getElementById('goalIsActive').checked = true;
-        return;
-    }
-
-    document.getElementById('goalTargetWeight').value = dietGoal.targetWeight;
-    document.getElementById('goalStartDate').value = dietGoal.startDate;
-    document.getElementById('goalEndDate').value = dietGoal.endDate;
-    document.getElementById('goalIsActive').checked = Boolean(dietGoal.isActive);
-}
-
-async function saveDietGoal(event) {
-    event.preventDefault();
-    if (currentUser === null) return;
-
-    const targetWeight = parseFloat(document.getElementById('goalTargetWeight').value);
-    const startDate = document.getElementById('goalStartDate').value;
-    const endDate = document.getElementById('goalEndDate').value;
-    const isActive = document.getElementById('goalIsActive').checked;
-
-    if (!Number.isFinite(targetWeight) || targetWeight < 20 || targetWeight > 300) {
-        showToast('목표 체중은 20~300kg 사이로 입력해 주세요.');
-        return;
-    }
-    if (!startDate || !endDate) {
-        showToast('시작일과 종료일을 모두 선택해 주세요.');
-        return;
-    }
-    if (startDate > endDate) {
-        showToast('종료일은 시작일보다 빠를 수 없어요.');
-        return;
-    }
-
-    dietGoal = {
-        goalId: dietGoal ? dietGoal.goalId : 1,
-        userId: currentUser.userId,
-        targetWeight: targetWeight,
-        startDate: startDate,
-        endDate: endDate,
-        isActive: isActive
-    };
-
-    await saveStoredValue('dietGoal', dietGoal);
-    fillDietPeriodForm();
-    renderDietSection();
-    renderMyPage();
-    showToast('다이어트 목표가 저장되었습니다.');
+// 마이페이지 '다이어트 목표' 카드의 버튼: 다이어트/BMI 탭의 기간 설정 칸으로 이동한다
+// (목표 설정은 '다이어트 기간 비교' 한 곳에서만 한다)
+function goToDietPeriodForm() {
+    switchTab('tab-body');
+    setTimeout(() => {
+        document.getElementById('dietPeriodForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 100);
 }
 
 function disarmResetButton() {
@@ -3093,7 +3046,6 @@ async function handleResetData() {
     isWorkoutLoaded = true;
     isWorkoutCustom = true;
     refreshAllViews();
-    fillGoalForm();
     fillDietPeriodForm();
     renderBmrAnalysis();
     showToast('내 기록을 모두 삭제했어요.');
@@ -3201,7 +3153,6 @@ function bindFeatureEvents() {
     document.getElementById('finishRunButton').addEventListener('click', finishRunningAndSave);
 
     // 마이페이지
-    document.getElementById('goalForm').addEventListener('submit', saveDietGoal);
     document.getElementById('dietPeriodForm').addEventListener('submit', saveDietPeriod);
     document.getElementById('weightLogForm').addEventListener('submit', saveWeightLog);
     document.getElementById('darkModeSwitch').addEventListener('click', toggleDarkMode);

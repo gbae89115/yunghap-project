@@ -109,7 +109,9 @@ body {
 .fc .fc-button-primary:not(:disabled):active { background: #f1f5f9; color: #0f172a; }
 .dark .fc .fc-button-primary:not(:disabled):hover,
 .dark .fc .fc-button-primary:not(:disabled):active { background: #334155; color: #f8fafc; }
-.fc .fc-button-primary:disabled { background: transparent; opacity: 0.35; }
+/* '오늘' 버튼은 이번 달을 보고 있으면 눌리지 않는 상태가 된다: 라이트 모드에서 흰 글씨로 사라지던 문제 → 글자색을 지정 */
+.fc .fc-button-primary:disabled { background: transparent; color: #475569; opacity: 0.35; }
+.dark .fc .fc-button-primary:disabled { color: #cbd5e1; }
 .fc .fc-button-primary:focus-visible { outline: 3px solid #3b82f6; outline-offset: 1px; box-shadow: none; }
 
 /* 다크 모드: 요일 줄 배경과 칸 테두리 색 */
@@ -403,6 +405,10 @@ button.clock-icon-btn:hover { background: rgba(100, 116, 139, 0.15); }
     flex: 1 1 auto;
     min-height: 320px;
 }
+
+/* 전체화면 지도에서만 기록 카드를 보여 준다 (.map-fullscreen 은 kakao-map.js 가 붙인다) */
+.map-fs-stats { display: none; }
+.map-fullscreen .map-fs-stats { display: grid; }
 
 /* 지도 위 '내 위치' 점: 파란 점 + 퍼지는 원 */
 .run-me-dot {

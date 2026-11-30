@@ -104,6 +104,29 @@ function onLocationPermissionResult(granted) {
     else if (action === 'locate') requestCurrentPosition(true);
 }
 
+// GPS 상태 표시: 대기(트래킹 전) / 찾는 중 / 정상(오차 20m 이하) / 약함 / 신호 없음
+const GPS_STATUS_STYLE = {
+    idle:      { text: '대기',      className: 'text-slate-400 font-bold' },
+    searching: { text: '찾는 중',   className: 'text-amber-500 font-bold' },
+    good:      { text: '정상',      className: 'text-emerald-500 font-bold' },
+    weak:      { text: '약함',      className: 'text-amber-500 font-bold' },
+    error:     { text: '신호 없음', className: 'text-red-500 font-bold' }
+};
+function setGpsStatus(state) {
+    const box = document.getElementById('runGpsStatus');
+    const label = document.getElementById('runGpsStatusText');
+    if (!box || !label) return;
+    box.className = GPS_STATUS_STYLE[state].className;
+    label.textContent = GPS_STATUS_STYLE[state].text;
+}
+
+// 러닝 칼로리: 몸무게(kg) × 거리(km) × 1.036 (달리기 소모 칼로리를 어림하는 흔한 식)
+// 신체 정보가 없으면 60kg 로 계산한다
+function calculateRunCalories(km) {
+    const weight = (typeof bodyProfile !== 'undefined' && bodyProfile && bodyProfile.weight > 0) ? bodyProfile.weight : 60;
+    return km * weight * 1.036;
+}
+
 // 러닝 중에는 화면이 꺼지지 않게 한다
 function setRunScreenOn(on) {
     if (window.RoutineNoteApp && RoutineNoteApp.setKeepScreenOn) RoutineNoteApp.setKeepScreenOn(on);
@@ -307,13 +330,14 @@ function onRunPosition(position) {
         return;
     }
 
+    setGpsStatus(accuracy <= 20 ? 'good' : 'weak');
     if (accuracy > 50) return;                 // 오차 50m 넘는 부정확한 점은 무시
 
     if (lastRunPoint) {
         const d = getDistanceKm(lastRunPoint.lat, lastRunPoint.lng, latitude, longitude);
         if (d < 0.003) return;                 // 3m 미만 흔들림은 무시
         distanceKm += d;
-        caloriesBurned = distanceKm * 60;      // 대략 1km당 60kcal (체중 반영은 나중에)
+        caloriesBurned = calculateRunCalories(distanceKm); // 내 몸무게 기준
     }
     lastRunPoint = { lat: latitude, lng: longitude };
     currentLat = latitude;
@@ -358,6 +382,7 @@ function toggleRunningSimulation() {
         }
         isRunning = true;
         setRunScreenOn(true);
+        setGpsStatus('searching');
         outsideKoreaWarned = false;
         btnText.textContent = "일시 정지";
         btnIcon.className = "fa-solid fa-pause";
@@ -372,7 +397,10 @@ function toggleRunningSimulation() {
 
         runWatchId = navigator.geolocation.watchPosition(
             onRunPosition,
-            (err) => showToast('GPS 신호를 받지 못했어요: ' + err.message),
+            (err) => {
+                setGpsStatus('error');
+                showToast('GPS 신호를 받지 못했어요: ' + err.message);
+            },
             { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
         );
 
@@ -380,6 +408,7 @@ function toggleRunningSimulation() {
     } else {
         isRunning = false;
         setRunScreenOn(false);
+        setGpsStatus('idle');
         btnText.textContent = "트래킹 재개";
         btnIcon.className = "fa-solid fa-play";
         clearInterval(runTimerInterval);
@@ -412,11 +441,20 @@ function updateRunDisplay() {
         }
         updateRunNotification(paceElement.textContent);
     }
+
+    // 전체화면 지도의 기록 카드도 같은 값으로 맞춘다
+    const fsDistance = document.getElementById('fsDistance');
+    if (fsDistance) {
+        fsDistance.textContent = distanceKm.toFixed(1);
+        document.getElementById('fsTimer').textContent = `${hrs}:${mins}:${secs}`;
+        document.getElementById('fsPace').textContent = paceElement ? paceElement.textContent : '-';
+    }
 }
 
 function resetRunningData() {
     isRunning = false;
     setRunScreenOn(false);
+    setGpsStatus('idle');
     clearInterval(runTimerInterval);
     stopGpsWatch();
     runPath = [];

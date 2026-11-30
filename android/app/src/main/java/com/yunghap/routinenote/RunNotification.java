@@ -42,10 +42,10 @@ public final class RunNotification {
     static Notification build(Context context) {
         ensureChannel(context);
 
-        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.notification_run);
-        views.setTextViewText(R.id.runNotiKm, lastKm);
-        views.setTextViewText(R.id.runNotiTime, lastTime);
-        views.setTextViewText(R.id.runNotiPace, lastPace);
+        // 접힌 모양(잠금화면·알림창 기본)은 높이가 좁아서 한 줄짜리 작은 카드,
+        // 펼친 모양은 기존의 큰 카드(킬로미터 / 시간 / 평균 페이스)를 쓴다
+        RemoteViews smallViews = buildViews(context, R.layout.notification_run_small);
+        RemoteViews bigViews = buildViews(context, R.layout.notification_run);
 
         // 알림을 누르면 열려 있던 루틴노트 화면으로 돌아간다 (앱을 다시 만들지 않음)
         Intent openIntent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
@@ -56,8 +56,8 @@ public final class RunNotification {
                 .setSmallIcon(android.R.drawable.ic_menu_mylocation)
                 .setContentTitle("러닝 기록 중")
                 .setContentText(lastKm + "km · " + lastTime + " · " + lastPace)
-                .setCustomContentView(views)
-                .setCustomBigContentView(views)
+                .setCustomContentView(smallViews)
+                .setCustomBigContentView(bigViews)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
@@ -65,6 +65,15 @@ public final class RunNotification {
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .setContentIntent(openPendingIntent)
                 .build();
+    }
+
+    // 레이아웃에 지금 값(거리·시간·페이스)을 채운다 (두 레이아웃 모두 같은 id 를 쓴다)
+    private static RemoteViews buildViews(Context context, int layoutId) {
+        RemoteViews views = new RemoteViews(context.getPackageName(), layoutId);
+        views.setTextViewText(R.id.runNotiKm, lastKm);
+        views.setTextViewText(R.id.runNotiTime, lastTime);
+        views.setTextViewText(R.id.runNotiPace, lastPace);
+        return views;
     }
 
     // 새 값으로 알림을 갱신한다 (러닝 서비스가 켜져 있을 때만)
