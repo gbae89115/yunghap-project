@@ -251,7 +251,7 @@
 
                 <div class="flex justify-around items-center mt-2 pt-2 border-t border-slate-100 dark:border-slate-700/60 text-xs text-slate-500 dark:text-slate-400">
                     <div>평균 페이스 <strong class="text-slate-800 dark:text-slate-200 tabular-nums" id="runPace">-</strong> /km</div>
-                    <div>GPS 상태 <span class="text-emerald-500 font-bold"><i class="fa-solid fa-satellite-dish mr-1" aria-hidden="true"></i>정상</span></div>
+                    <div>GPS 상태 <span id="runGpsStatus" class="text-slate-400 font-bold"><i class="fa-solid fa-satellite-dish mr-1" aria-hidden="true"></i><span id="runGpsStatusText">대기</span></span></div>
                 </div>
             </div>
 
@@ -267,12 +267,19 @@
                     <i class="fa-solid fa-location-dot text-brand-500" aria-hidden="true"></i> <span id="locationBadgeText" class="truncate">GPS 위치 탐색 중...</span>
                 </div>
 
+                <!-- 전체화면일 때만 보이는 기록 (거리 · 시간 · 평균 페이스) -->
+                <div class="map-fs-stats absolute top-16 left-3 right-3 z-10 grid-cols-3 divide-x divide-slate-200 dark:divide-slate-700 bg-white/95 dark:bg-slate-900/90 backdrop-blur-md rounded-2xl shadow-md py-2 text-center">
+                    <div class="min-w-0 px-1"><span class="block text-[11px] font-bold text-slate-400">거리</span><span class="text-lg font-black text-slate-800 dark:text-slate-100 tabular-nums" id="fsDistance">0.0</span><span class="text-[11px] font-bold text-slate-400"> km</span></div>
+                    <div class="min-w-0 px-1"><span class="block text-[11px] font-bold text-slate-400">시간</span><span class="text-lg font-black text-brand-600 dark:text-brand-400 tabular-nums" id="fsTimer">00:00:00</span></div>
+                    <div class="min-w-0 px-1"><span class="block text-[11px] font-bold text-slate-400">평균 페이스</span><span class="text-lg font-black text-slate-800 dark:text-slate-100 tabular-nums" id="fsPace">-</span></div>
+                </div>
+
                 <!-- 내 위치로 이동 -->
                 <button type="button" onclick="recenterKakaoMap()" aria-label="내 위치로 이동" class="absolute top-3 right-3 z-10 w-10 h-10 bg-white/95 dark:bg-slate-800/90 backdrop-blur-md rounded-full shadow-md text-brand-600 dark:text-brand-400 flex items-center justify-center active:scale-95 transition">
                     <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
                 </button>
                 <!-- 지도 전체화면 -->
-                <button type="button" onclick="toggleMapFullscreen()" aria-label="지도 전체화면" style="bottom:12px; z-index:20;" class="absolute right-3 w-10 h-10 bg-white/95 dark:bg-slate-800/90 backdrop-blur-md rounded-full shadow-md flex items-center justify-center text-slate-600 dark:text-slate-200">
+                <button type="button" onclick="toggleMapFullscreen()" aria-label="지도 전체화면" class="absolute bottom-3 right-3 z-20 w-10 h-10 bg-white/95 dark:bg-slate-800/90 backdrop-blur-md rounded-full shadow-md text-brand-600 dark:text-brand-400 flex items-center justify-center active:scale-95 transition">
                     <i id="mapFullscreenIcon" class="fa-solid fa-expand" aria-hidden="true"></i>
                 </button>
             </div>
@@ -607,7 +614,8 @@
                 <p class="text-xs text-slate-400">몸무게를 바꾸면 오늘 날짜의 체중 기록으로도 저장돼요.</p>
             </div>
 
-            <form id="goalForm" class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60 space-y-3" novalidate>
+            <!-- 다이어트 목표: 진행 상황만 보여 주고, 설정은 다이어트/BMI 탭의 '다이어트 기간 비교' 한 곳에서 한다 -->
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60 space-y-3">
                 <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-2"><i class="fa-solid fa-bullseye text-emerald-500" aria-hidden="true"></i> 다이어트 목표</h3>
                 <div>
                     <p class="text-xs font-bold text-slate-700 dark:text-slate-200" id="goalProgressText">-</p>
@@ -615,16 +623,8 @@
                         <div id="goalProgressBar" class="bg-emerald-500 h-2 rounded-full transition-all duration-500" style="width: 0%;"></div>
                     </div>
                 </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <div class="col-span-2"><label for="goalTargetWeight" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">목표 체중(kg)</label><input type="number" id="goalTargetWeight" step="0.5" min="20" max="300" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"></div>
-                    <div><label for="goalStartDate" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">시작일</label><input type="date" id="goalStartDate" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500 px-1.5"></div>
-                    <div><label for="goalEndDate" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">종료일</label><input type="date" id="goalEndDate" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500 px-1.5"></div>
-                </div>
-                <label class="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
-                    <input type="checkbox" id="goalIsActive" class="w-4 h-4 accent-brand-600"> 현재 진행 중인 목표
-                </label>
-                <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 rounded-xl text-sm shadow transition">목표 저장</button>
-            </form>
+                <button type="button" onclick="goToDietPeriodForm()" class="w-full text-xs font-bold text-brand-600 dark:text-brand-400 border border-brand-200 dark:border-slate-600 rounded-xl px-3 py-2.5 hover:bg-brand-50 dark:hover:bg-slate-700 transition">다이어트/BMI 탭에서 기간·목표 설정</button>
+            </div>
 
             <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60 space-y-3">
                 <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-2"><i class="fa-solid fa-chart-column text-purple-500" aria-hidden="true"></i> 나의 운동 통계</h3>
@@ -644,7 +644,7 @@
             <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60 space-y-3">
                 <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-2"><i class="fa-solid fa-gear text-slate-500" aria-hidden="true"></i> 설정</h3>
                 <div class="flex justify-between items-center">
-                    <span class="text-xs font-bold text-slate-700 dark:text-slate-200">다크 모드</span>
+                    <span class="text-xs font-bold text-slate-700 dark:text-slate-200"><i class="fa-regular fa-moon mr-1" aria-hidden="true"></i>다크 모드</span>
                     <button type="button" id="darkModeSwitch" class="switch" role="switch" aria-checked="false" aria-label="다크 모드"></button>
                 </div>
                 <div class="flex justify-between items-center">
