@@ -13,6 +13,7 @@ public class BootReceiver extends BroadcastReceiver {
         if (Intent.ACTION_BOOT_COMPLETED.equals(action)
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
             WorkoutAlarmScheduler.restoreAlarms(context);
+            MonthlyReportScheduler.scheduleNext(context); // 매월 1일 런닝 보고서 알림도 다시 예약
         }
     }
 }

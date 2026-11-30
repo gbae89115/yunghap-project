@@ -51,6 +51,11 @@
             android:name=".AlarmReceiver"
             android:exported="false" />
 
+        <!-- 매월 1일 오전 8시 "지난달 런닝 기록이에요!" 알림 (누르면 지난달 보고서가 열린다) -->
+        <receiver
+            android:name=".MonthlyReportReceiver"
+            android:exported="false" />
+
         <!-- 휴대폰을 다시 켜거나 앱을 업데이트한 뒤 예약된 알림을 다시 등록한다 -->
         <receiver
             android:name=".BootReceiver"

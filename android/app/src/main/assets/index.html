@@ -10,7 +10,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
-    <title>RoutineNote - 스마트 루틴 & GPS 노트</title>
+    <title>RoutineNote - 스마트 루틴 & GPS 노트</title >
 
     <!-- 화면 라이브러리는 인터넷 없이도 뜨도록 앱 안(vendor/)에 넣어 둔다
          (받는 방법: 저장소 맨 위에서 bash tools/download-vendor.sh) -->
@@ -285,12 +285,15 @@
             </div>
 
             <!-- 버튼 한 줄: 시작/일시정지 · 종료 및 저장 · 초기화 -->
-            <div class="grid grid-cols-[1fr_1fr_auto] gap-2">
+            <div class="grid grid-cols-[1fr_1fr_auto_auto] gap-2">
                 <button type="button" id="toggleRunBtn" onclick="toggleRunningSimulation()" class="bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 rounded-xl text-sm shadow-md shadow-brand-500/20 flex items-center justify-center gap-2 transition active:scale-98 whitespace-nowrap">
                     <i class="fa-solid fa-play" id="toggleRunIcon" aria-hidden="true"></i> <span id="toggleRunText">트래킹 시작</span>
                 </button>
                 <button type="button" id="finishRunButton" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 rounded-xl text-sm shadow-md flex items-center justify-center gap-2 transition active:scale-98 whitespace-nowrap">
                     <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> 종료 · 저장
+                </button>
+                <button type="button" onclick="openRunLog()" aria-label="월별 런닝 기록" title="월별 런닝 기록" class="w-12 bg-slate-200/80 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-brand-600 dark:text-brand-400 rounded-xl flex items-center justify-center transition active:scale-98">
+                    <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
                 </button>
                 <button type="button" onclick="resetRunningData()" aria-label="경로 초기화" title="경로 초기화" class="w-12 bg-slate-200/80 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-200 rounded-xl flex items-center justify-center transition active:scale-98">
                     <i class="fa-solid fa-arrow-rotate-right" aria-hidden="true"></i>
@@ -298,6 +301,140 @@
             </div>
 
           </div>
+        </section>
+
+        <!-- 월별 런닝 기록: 날짜별(달력 + 그날 기록) / 월 평균 (js/run-log.js) -->
+        <section id="tab-runlog" class="tab-screen hidden p-4 space-y-4">
+            <button type="button" onclick="switchTab('tab-running')" class="text-xs font-bold text-brand-600 dark:text-brand-400 flex items-center gap-1.5 hover:underline">
+                <i class="fa-solid fa-chevron-left text-[11px]" aria-hidden="true"></i> 런닝 지도로
+            </button>
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60 space-y-3">
+                <div class="flex items-center justify-between">
+                    <button type="button" onclick="changeRunLogMonth(-1)" class="run-month-btn" aria-label="이전 달"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+                    <h3 id="runLogMonthTitle" class="text-sm font-bold text-slate-800 dark:text-slate-100">-</h3>
+                    <button type="button" id="runLogNextBtn" onclick="changeRunLogMonth(1)" class="run-month-btn" aria-label="다음 달"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+                </div>
+                <div class="run-seg" role="group" aria-label="보기 방식">
+                    <button type="button" data-runlog-mode="day" onclick="setRunLogMode('day')" aria-pressed="true">날짜별</button>
+                    <button type="button" data-runlog-mode="month" onclick="setRunLogMode('month')" aria-pressed="false">월 평균</button>
+                </div>
+
+                <div id="runLogDayView" class="space-y-3">
+                    <div class="run-weekdays"><span class="text-red-500">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="text-brand-500">토</span></div>
+                    <div id="runLogCalendar" class="run-calendar"></div>
+                    <div id="runLogDayDetail" class="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-700/60"></div>
+                </div>
+
+                <div id="runLogMonthView" class="hidden space-y-3">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="stat-cell"><div class="stat-value" id="rlCount">-</div><div class="stat-label">달린 횟수</div></div>
+                        <div class="stat-cell"><div class="stat-value" id="rlTotalKm">-</div><div class="stat-label">총 거리</div></div>
+                        <div class="stat-cell"><div class="stat-value" id="rlTotalKcal">-</div><div class="stat-label">총 칼로리</div></div>
+                        <div class="stat-cell"><div class="stat-value" id="rlTotalTime">-</div><div class="stat-label">총 시간</div></div>
+                    </div>
+                    <p class="text-xs font-bold text-slate-500 dark:text-slate-400">한 번 달릴 때 평균</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="run-avg-cell"><span>거리</span><strong id="rlAvgKm">-</strong></div>
+                        <div class="run-avg-cell"><span>시간</span><strong id="rlAvgTime">-</strong></div>
+                        <div class="run-avg-cell"><span>페이스 (/km)</span><strong id="rlAvgPace">-</strong></div>
+                        <div class="run-avg-cell"><span>칼로리</span><strong id="rlAvgKcal">-</strong></div>
+                    </div>
+                    <p id="rlEmpty" class="run-empty hidden">이 달에는 런닝 기록이 없어요.</p>
+                </div>
+            </div>
+            <button type="button" onclick="openRunReport()" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 rounded-xl text-sm shadow-md shadow-brand-500/20 flex items-center justify-center gap-2 transition active:scale-98">
+                <i class="fa-solid fa-file-lines" aria-hidden="true"></i> <span id="runReportButtonText">지난달 보고서 보기</span>
+            </button>
+        </section>
+
+        <!-- 지난달 런닝 보고서: 매월 1일 오전 8시 알림을 누르면 열린다 (js/run-log.js) -->
+        <section id="tab-runreport" class="tab-screen hidden p-4 space-y-4">
+            <button type="button" onclick="openRunLog()" class="text-xs font-bold text-brand-600 dark:text-brand-400 flex items-center gap-1.5 hover:underline">
+                <i class="fa-solid fa-chevron-left text-[11px]" aria-hidden="true"></i> 월별 기록으로
+            </button>
+            <div class="run-report-hero">
+                <p class="text-xs font-bold text-blue-100">지난달 기록이에요!</p>
+                <h3 id="rrTitle" class="text-lg font-black mt-0.5">-</h3>
+                <p id="rrLead" class="text-xs text-blue-100 mt-1">-</p>
+            </div>
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60 space-y-3">
+                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-2"><i class="fa-solid fa-chart-simple text-brand-500" aria-hidden="true"></i> 한 달 합계</h3>
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="stat-cell"><div class="stat-value" id="rrCount">-</div><div class="stat-label">달린 횟수</div><span class="run-diff" id="rrCountDiff">-</span></div>
+                    <div class="stat-cell"><div class="stat-value" id="rrTotalKm">-</div><div class="stat-label">총 거리</div><span class="run-diff" id="rrKmDiff">-</span></div>
+                    <div class="stat-cell"><div class="stat-value" id="rrTotalKcal">-</div><div class="stat-label">총 칼로리</div><span class="run-diff" id="rrKcalDiff">-</span></div>
+                    <div class="stat-cell"><div class="stat-value" id="rrTotalTime">-</div><div class="stat-label">총 시간</div><span class="run-diff" id="rrTimeDiff">-</span></div>
+                </div>
+            </div>
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60 space-y-3">
+                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-2"><i class="fa-solid fa-person-running text-brand-500" aria-hidden="true"></i> 한 번 달릴 때 평균</h3>
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="run-avg-cell"><span>거리</span><strong id="rrAvgKm">-</strong></div>
+                    <div class="run-avg-cell"><span>시간</span><strong id="rrAvgTime">-</strong></div>
+                    <div class="run-avg-cell"><span>페이스 (/km)</span><strong id="rrAvgPace">-</strong></div>
+                    <div class="run-avg-cell"><span>칼로리</span><strong id="rrAvgKcal">-</strong></div>
+                </div>
+            </div>
+            <div id="rrBestCard" class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60 space-y-3">
+                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-2"><i class="fa-solid fa-trophy text-amber-500" aria-hidden="true"></i> 가장 길게 뛴 날</h3>
+                <div id="rrBest"></div>
+            </div>
+        </section>
+
+        <!-- 월간 운동 보고서: 그달의 모든 운동 기록 (런닝 보고서와 별도, js/monthly-report.js)
+             매월 1일 오전 8시 알림을 누르면 지난달 보고서가 열린다 -->
+        <section id="tab-workreport" class="tab-screen hidden p-4 space-y-4">
+            <button type="button" onclick="handleAppBack()" class="text-xs font-bold text-brand-600 dark:text-brand-400 flex items-center gap-1.5 hover:underline">
+                <i class="fa-solid fa-chevron-left text-[11px]" aria-hidden="true"></i> 뒤로
+            </button>
+            <div class="run-report-hero">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <p id="wrKicker" class="text-xs font-bold text-blue-100">지난달 기록이에요!</p>
+                        <h3 id="wrTitle" class="text-lg font-black mt-0.5">-</h3>
+                    </div>
+                    <div class="flex gap-1 shrink-0">
+                        <button type="button" onclick="changeWorkReportMonth(-1)" class="wr-hero-btn" aria-label="이전 달"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+                        <button type="button" id="wrNextBtn" onclick="changeWorkReportMonth(1)" class="wr-hero-btn" aria-label="다음 달"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+                    </div>
+                </div>
+                <p id="wrLead" class="text-xs text-blue-100 mt-1">-</p>
+            </div>
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60 space-y-3">
+                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-2"><i class="fa-solid fa-calendar-check text-purple-500" aria-hidden="true"></i> 운동한 날</h3>
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="stat-cell"><div class="stat-value" id="wrActiveDays">-</div><div class="stat-label">운동한 날</div><span class="run-diff" id="wrActiveDiff">-</span></div>
+                    <div class="stat-cell"><div class="stat-value" id="wrCompletion">-</div><div class="stat-label">루틴 완수율</div></div>
+                    <div class="stat-cell"><div class="stat-value" id="wrStreak">-</div><div class="stat-label">최장 연속</div></div>
+                </div>
+            </div>
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60 space-y-3">
+                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-2"><i class="fa-solid fa-layer-group text-brand-500" aria-hidden="true"></i> 종류별 운동</h3>
+                <div id="wrTypeList" class="space-y-2"></div>
+                <div class="flex items-end justify-between pt-2 border-t border-slate-100 dark:border-slate-700/60">
+                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400">예상 소모 칼로리</span>
+                    <div class="text-right"><strong id="wrKcal" class="text-base font-black text-red-500">-</strong><span class="run-diff" id="wrKcalDiff">-</span></div>
+                </div>
+                <p class="text-[11px] text-slate-400">런닝은 실제 기록(몸무게 기준), 나머지는 운동 종류별 추정치로 계산해요.</p>
+            </div>
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60 space-y-3">
+                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-2"><i class="fa-solid fa-dumbbell text-purple-500" aria-hidden="true"></i> 운동일지</h3>
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="stat-cell"><div class="stat-value" id="wrExerciseCount">-</div><div class="stat-label">기록한 운동</div></div>
+                    <div class="stat-cell"><div class="stat-value" id="wrTotalSets">-</div><div class="stat-label">총 세트</div></div>
+                </div>
+                <p class="text-xs font-bold text-slate-500 dark:text-slate-400">가장 많이 한 운동</p>
+                <div id="wrTopExercises" class="space-y-1.5"></div>
+            </div>
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60 space-y-2">
+                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-2"><i class="fa-solid fa-weight-scale text-emerald-500" aria-hidden="true"></i> 체중 변화</h3>
+                <div id="wrBody"></div>
+            </div>
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60 space-y-3">
+                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-2"><i class="fa-solid fa-person-running text-brand-500" aria-hidden="true"></i> 런닝</h3>
+                <p id="wrRunLine" class="text-xs font-bold text-slate-700 dark:text-slate-200">-</p>
+                <button type="button" onclick="openRunReport(workReportMonth)" class="w-full text-xs font-bold text-brand-600 dark:text-brand-400 border border-brand-200 dark:border-slate-600 rounded-xl px-3 py-2.5 hover:bg-brand-50 dark:hover:bg-slate-700 transition">런닝 보고서 보기 (코스 · 페이스)</button>
+            </div>
         </section>
 
         <!-- TAB 3: 캘린더 (FullCalendar 6.1.8 + 연속 달성 + 타이머/스톱워치) -->
@@ -538,6 +675,20 @@
                     <i class="fa-solid fa-chevron-right text-xs text-slate-300" aria-hidden="true"></i>
                 </button>
 
+                <button type="button" onclick="openRunLog()" class="w-full py-3 px-3 flex justify-between items-center text-left hover:bg-slate-50 dark:hover:bg-slate-700/50 rounded-xl transition">
+                        <span class="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2.5">
+                            <i class="fa-solid fa-calendar-days text-brand-500 w-4 text-center" aria-hidden="true"></i> 월별 런닝 기록 · 보고서
+                        </span>
+                    <i class="fa-solid fa-chevron-right text-xs text-slate-300" aria-hidden="true"></i>
+                </button>
+
+                <button type="button" onclick="openWorkReport()" class="w-full py-3 px-3 flex justify-between items-center text-left hover:bg-slate-50 dark:hover:bg-slate-700/50 rounded-xl transition">
+                        <span class="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2.5">
+                            <i class="fa-solid fa-file-lines text-purple-500 w-4 text-center" aria-hidden="true"></i> 월간 운동 보고서
+                        </span>
+                    <i class="fa-solid fa-chevron-right text-xs text-slate-300" aria-hidden="true"></i>
+                </button>
+
                 <button type="button" onclick="switchTab('tab-calendar')" class="w-full py-3 px-3 flex justify-between items-center text-left hover:bg-slate-50 dark:hover:bg-slate-700/50 rounded-xl transition">
                         <span class="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2.5">
                             <i class="fa-solid fa-calendar-check text-purple-500 w-4 text-center" aria-hidden="true"></i> 월간 캘린더 전체보기
@@ -639,6 +790,7 @@
                     <div class="stat-cell"><div class="stat-value" id="statBurnedKcal">-</div><div class="stat-label">예상 소모 칼로리</div></div>
                 </div>
                 <p class="text-[11px] text-slate-400">소모 칼로리는 완료한 운동 항목당 추정치를 더한 값이라 실제와 다를 수 있어요.</p>
+                <button type="button" onclick="openWorkReport()" class="w-full text-xs font-bold text-brand-600 dark:text-brand-400 border border-brand-200 dark:border-slate-600 rounded-xl px-3 py-2.5 hover:bg-brand-50 dark:hover:bg-slate-700 transition">월간 운동 보고서 보기</button>
             </div>
 
             <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60 space-y-3">
@@ -1078,6 +1230,8 @@
 <script src="js/onboarding.js"></script>
 <script src="js/guide.js"></script>
 <script src="js/net-status.js"></script>
+<script src="js/run-log.js"></script>
+<script src="js/monthly-report.js"></script>
 <script>
     // PWA: 서비스워커 등록 (https 또는 localhost에서만 동작)
     if ('serviceWorker' in navigator) {

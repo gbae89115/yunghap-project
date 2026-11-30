@@ -406,6 +406,104 @@ button.clock-icon-btn:hover { background: rgba(100, 116, 139, 0.15); }
     min-height: 320px;
 }
 
+/* 월별 런닝 기록 · 보고서 (js/run-log.js) */
+.run-month-btn {
+    width: 36px; height: 36px; border-radius: 9999px;
+    color: #475569; display: flex; align-items: center; justify-content: center;
+}
+.run-month-btn:hover:not(:disabled) { background: #f1f5f9; }
+.run-month-btn:disabled { opacity: 0.3; }
+.dark .run-month-btn { color: #cbd5e1; }
+.dark .run-month-btn:hover:not(:disabled) { background: #334155; }
+.run-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: #f1f5f9; }
+.run-seg button { padding: 8px 0; border-radius: 9px; font-size: 12px; font-weight: 700; color: #64748b; }
+.run-seg button[aria-pressed="true"] { background: #ffffff; color: #2563eb; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08); }
+.dark .run-seg { background: #0f172a; }
+.dark .run-seg button { color: #94a3b8; }
+.dark .run-seg button[aria-pressed="true"] { background: #334155; color: #93c5fd; }
+.run-weekdays, .run-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.run-weekdays span { font-size: 11px; font-weight: 700; color: #94a3b8; }
+.run-day {
+    height: 36px; border-radius: 10px; font-size: 12px; font-weight: 700;
+    color: #334155; border: 1.5px solid transparent;
+}
+.run-day.is-sun { color: #ef4444; }
+.run-day.is-sat { color: #3b82f6; }
+.run-day.has-run { background: #dbeafe; color: #1d4ed8; }
+.run-day.is-today { border-color: #93c5fd; }
+.run-day[aria-pressed="true"] { background: #2563eb; color: #ffffff; border-color: #2563eb; }
+.run-day:disabled { color: #cbd5e1; }
+.dark .run-day { color: #e2e8f0; }
+.dark .run-day.is-sun { color: #f87171; }
+.dark .run-day.is-sat { color: #60a5fa; }
+.dark .run-day.has-run { background: rgba(37, 99, 235, 0.25); color: #93c5fd; }
+.dark .run-day.is-today { border-color: #3b82f6; }
+.dark .run-day[aria-pressed="true"] { background: #2563eb; color: #ffffff; }
+.dark .run-day:disabled { color: #475569; }
+.run-day-heading { font-size: 12px; font-weight: 700; color: #334155; }
+.dark .run-day-heading { color: #e2e8f0; }
+.run-empty { font-size: 12px; color: #94a3b8; text-align: center; padding: 12px 0; }
+.run-card { border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; background: #ffffff; }
+.dark .run-card { border-color: #334155; background: #1e293b; }
+.run-card-title { padding: 8px 12px 0; font-size: 11px; font-weight: 700; color: #64748b; }
+.dark .run-card-title { color: #94a3b8; }
+.run-route-svg { display: block; width: 100%; height: 110px; background: #f1f5f9; }
+.dark .run-route-svg { background: #0f172a; }
+.run-card .run-route-svg { margin-top: 8px; }
+.run-route-line { fill: none; stroke: #3b82f6; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.run-route-start { fill: #10b981; stroke: #ffffff; stroke-width: 2; }
+.run-route-end { fill: #2563eb; stroke: #ffffff; stroke-width: 2; }
+.run-route-empty { fill: #94a3b8; font-size: 12px; font-weight: 700; }
+.run-card-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 10px 4px; text-align: center; }
+.run-card-stats strong { display: block; font-size: 14px; font-weight: 800; color: #1e293b; font-variant-numeric: tabular-nums; }
+.run-card-stats span { font-size: 11px; font-weight: 700; color: #94a3b8; }
+.dark .run-card-stats strong { color: #f1f5f9; }
+.run-avg-cell { border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; }
+.run-avg-cell span { display: block; font-size: 11px; font-weight: 700; color: #94a3b8; }
+.run-avg-cell strong { font-size: 15px; font-weight: 800; color: #1e293b; font-variant-numeric: tabular-nums; }
+.dark .run-avg-cell { border-color: #334155; }
+.dark .run-avg-cell strong { color: #f1f5f9; }
+.run-diff { display: block; margin-top: 2px; font-size: 11px; font-weight: 700; color: #94a3b8; }
+.run-diff.is-up { color: #059669; }
+.run-diff.is-down { color: #ef4444; }
+.dark .run-diff.is-up { color: #34d399; }
+.dark .run-diff.is-down { color: #f87171; }
+.run-report-hero { border-radius: 16px; padding: 18px; color: #ffffff; background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+
+/* 월간 운동 보고서 (js/monthly-report.js) */
+.wr-hero-btn {
+    width: 32px; height: 32px; border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.18); color: #ffffff;
+    display: flex; align-items: center; justify-content: center; font-size: 12px;
+}
+.wr-hero-btn:disabled { opacity: 0.35; }
+.wr-type-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) 40px; align-items: center; gap: 8px; }
+.wr-type-label { font-size: 12px; font-weight: 700; color: #334155; white-space: nowrap; }
+.wr-type-label i { width: 16px; text-align: center; color: #94a3b8; }
+.wr-type-track { height: 8px; border-radius: 9999px; background: #f1f5f9; overflow: hidden; }
+.wr-type-bar { height: 100%; border-radius: 9999px; min-width: 0; }
+.wr-type-count { font-size: 12px; font-weight: 800; color: #1e293b; text-align: right; font-variant-numeric: tabular-nums; }
+.dark .wr-type-label { color: #e2e8f0; }
+.dark .wr-type-track { background: #0f172a; }
+.dark .wr-type-count { color: #f1f5f9; }
+.wr-top-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: #f8fafc; }
+.wr-top-rank { width: 20px; height: 20px; border-radius: 9999px; background: #dbeafe; color: #1d4ed8; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.wr-top-name { flex: 1; min-width: 0; font-size: 12px; font-weight: 700; color: #1e293b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-top-meta { font-size: 11px; font-weight: 700; color: #64748b; flex-shrink: 0; }
+.dark .wr-top-row { background: #0f172a; }
+.dark .wr-top-rank { background: rgba(37, 99, 235, 0.25); color: #93c5fd; }
+.dark .wr-top-name { color: #f1f5f9; }
+.dark .wr-top-meta { color: #94a3b8; }
+.wr-body-main { font-size: 18px; font-weight: 900; color: #1e293b; font-variant-numeric: tabular-nums; }
+.wr-body-diff { font-size: 12px; font-weight: 800; color: #64748b; }
+.wr-body-diff.is-down { color: #059669; }
+.wr-body-diff.is-up { color: #ef4444; }
+.wr-body-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+.dark .wr-body-main { color: #f1f5f9; }
+.dark .wr-body-diff.is-down { color: #34d399; }
+.dark .wr-body-diff.is-up { color: #f87171; }
+.run-diff { text-align: inherit; }
+
 /* 전체화면 지도에서만 기록 카드를 보여 준다 (.map-fullscreen 은 kakao-map.js 가 붙인다) */
 .map-fs-stats { display: none; }
 .map-fullscreen .map-fs-stats { display: grid; }
@@ -725,7 +823,7 @@ button.clock-icon-btn:hover { background: rgba(100, 116, 139, 0.15); }
 .onboarding-bmi-ticks span {
     position: absolute;
     transform: translateX(-50%);
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 700;
     color: #cbd5e1;
 }
