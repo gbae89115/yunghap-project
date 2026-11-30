@@ -82,12 +82,20 @@ app.post('/api/workout/check', async (req, res) => {
 
 // 3. GPS 런닝 기록 저장 API
 app.post('/api/workout/gps', async (req, res) => {
-  const { selectionId, distance, calories, routePath } = req.body;
+  const { selectionId, distance, calories, routePath, userId } = req.body;
 
   try {
+    // USER 테이블에 있는 회원(카카오·시연 계정)만 기록에 연결한다.
+    // 기기에만 있는 일반 계정은 user_id 없이 저장한다 (외래키 오류 방지).
+    let linkedUserId = null;
+    if (userId) {
+      const [users] = await pool.query('SELECT user_id FROM `USER` WHERE user_id = ?', [userId]);
+      if (users.length > 0) linkedUserId = userId;
+    }
+
     const [result] = await pool.query(
-      'INSERT INTO GPS_LOG (selection_id, distance, calories, route_path) VALUES (?, ?, ?, ?)',
-      [selectionId || null, distance || 0, calories || 0, JSON.stringify(routePath || [])]
+      'INSERT INTO GPS_LOG (selection_id, user_id, distance, calories, route_path) VALUES (?, ?, ?, ?, ?)',
+      [selectionId || null, linkedUserId, distance || 0, calories || 0, JSON.stringify(routePath || [])]
     );
 
     if (selectionId) {
@@ -97,7 +105,7 @@ app.post('/api/workout/gps', async (req, res) => {
       );
     }
 
-    res.json({ success: true, gpsId: result.insertId, message: 'GPS 기록 저장 완료' });
+    res.json({ success: true, gpsId: result.insertId, linked: linkedUserId !== null, message: 'GPS 기록 저장 완료' });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: error.message });
