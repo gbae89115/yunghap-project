@@ -307,6 +307,17 @@ function getDistanceKm(lat1, lng1, lat2, lng2) {
 }
 
 // 새 GPS 좌표가 들어올 때마다 실행
+// 트래킹 중 주소 뱃지 갱신: 첫 좌표에서 한 번, 이후 300m 이상 움직일 때마다
+// (좌표마다 주소를 구하면 카카오 API 호출이 너무 많아진다)
+const ADDRESS_REFRESH_KM = 0.3;
+let lastAddressPoint = null;
+
+function refreshRunAddress(lat, lng) {
+    if (lastAddressPoint && getDistanceKm(lastAddressPoint.lat, lastAddressPoint.lng, lat, lng) < ADDRESS_REFRESH_KM) return;
+    lastAddressPoint = { lat, lng };
+    updateAddressFromCoords(lat, lng);
+}
+
 function onRunPosition(position) {
     const { latitude, longitude, accuracy } = position.coords;
 
@@ -332,6 +343,7 @@ function onRunPosition(position) {
     runCoords.push([latitude, longitude]);
     currentLat = latitude;
     currentLng = longitude;
+    refreshRunAddress(latitude, longitude);    // 위치 뱃지 주소 갱신
 
     if (kakaoMapInstance) {
         const p = new kakao.maps.LatLng(latitude, longitude);
