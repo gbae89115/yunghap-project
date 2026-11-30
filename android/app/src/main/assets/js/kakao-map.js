@@ -254,26 +254,8 @@ function initFallbackCanvasMap() {
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
     }
 
-    // Route Line
-    ctx.beginPath();
-    ctx.moveTo(30, 180);
-    ctx.lineTo(120, 120);
-    ctx.lineTo(200, 160);
-    ctx.lineTo(280, 80);
-    ctx.strokeStyle = '#3b82f6';
-    ctx.lineWidth = 5;
-    ctx.stroke();
-
-    // End dot
-    ctx.beginPath();
-    ctx.arc(280, 80, 8, 0, Math.PI * 2);
-    ctx.fillStyle = '#ef4444';
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#ffffff';
-    ctx.stroke();
-
-    setLocationBadge('GPS 기본 코스');
+    // 예시 경로 선은 그리지 않는다 (실제로 뛴 경로만 지도에 표시)
+    setLocationBadge('지도를 불러오지 못했어요');
 }
 
 /* ==========================================
@@ -284,6 +266,13 @@ let runPath = [];               // 지도에 그릴 실제 이동 좌표들
 let lastRunPoint = null;        // 직전 좌표 {lat, lng}
 let outsideKoreaWarned = false; // 한국 밖 안내를 한 번만 띄우기 위함
 let runStartOverlay = null;     // 출발 지점 깃발
+let runCoords = [];             // 저장용 실제 이동 좌표 [[위도, 경도], ...] (카카오 지도가 없어도 기록)
+let runStartedAt = '';          // 이번 런닝을 처음 시작한 시각 (ISO)
+
+// 기록 저장용 경로: 소수점 5자리(약 1m)로 줄여서 휴대폰 저장 공간을 아낀다
+function getRunRouteForStorage() {
+    return runCoords.map(([lat, lng]) => [Number(lat.toFixed(5)), Number(lng.toFixed(5))]);
+}
 
 // 출발 지점에 초록 깃발을 표시한다 (style.css 의 .run-start-flag)
 function showRunStartFlag(position) {
@@ -340,6 +329,7 @@ function onRunPosition(position) {
         caloriesBurned = calculateRunCalories(distanceKm); // 내 몸무게 기준
     }
     lastRunPoint = { lat: latitude, lng: longitude };
+    runCoords.push([latitude, longitude]);
     currentLat = latitude;
     currentLng = longitude;
 
@@ -356,7 +346,7 @@ function onRunPosition(position) {
 
 // 서버 저장용: 경로 좌표 목록
 function getRunPathForSave() {
-    return runPath.map((p) => ({ lat: p.getLat(), lng: p.getLng() }));
+    return runCoords.map(([lat, lng]) => ({ lat, lng }));
 }
 
 function stopGpsWatch() {
@@ -383,6 +373,7 @@ function toggleRunningSimulation() {
         isRunning = true;
         setRunScreenOn(true);
         setGpsStatus('searching');
+        if (!runStartedAt) runStartedAt = new Date().toISOString();
         outsideKoreaWarned = false;
         btnText.textContent = "일시 정지";
         btnIcon.className = "fa-solid fa-pause";
@@ -451,13 +442,16 @@ function updateRunDisplay() {
     }
 }
 
-function resetRunningData() {
+// silent: 로그아웃처럼 안내 토스트 없이 조용히 비울 때 true
+function resetRunningData(silent = false) {
     isRunning = false;
     setRunScreenOn(false);
     setGpsStatus('idle');
     clearInterval(runTimerInterval);
     stopGpsWatch();
     runPath = [];
+    runCoords = [];
+    runStartedAt = '';
     lastRunPoint = null;
     if (kakaoPolyline) kakaoPolyline.setPath([]);
     clearRunStartFlag();
@@ -470,7 +464,7 @@ function resetRunningData() {
     document.getElementById('toggleRunIcon').className = "fa-solid fa-play";
 
     updateRunDisplay();
-    showToast('러닝 데이터가 초기화되었습니다.');
+    if (!silent) showToast('러닝 데이터가 초기화되었습니다.');
 }
 /* ==========================================
    지도 전체화면 (현재 위치 버튼 아래 버튼)

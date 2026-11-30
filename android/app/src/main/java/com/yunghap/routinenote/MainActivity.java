@@ -56,6 +56,10 @@ public class MainActivity extends AppCompatActivity {
     // 웹 화면이 다 뜰 때까지 시작 화면(스플래시)을 보여 준다
     private boolean isWebReady = false;
 
+    // 매월 1일 보고서 알림을 눌러서 열었는지 / 웹 화면을 다 읽었는지
+    private boolean pendingOpenRunReport = false;
+    private boolean isPageLoaded = false;
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -126,6 +130,12 @@ public class MainActivity extends AppCompatActivity {
                 // → 뒤로 버튼을 눌러도 카카오 로그인 페이지로 되돌아가지 않는다
                 if (url != null && url.startsWith(START_URL)) {
                     view.clearHistory();
+                    isPageLoaded = true;
+                    // 보고서 알림을 눌러서 앱을 열었으면 지난달 보고서를 띄운다
+                    if (pendingOpenRunReport) {
+                        pendingOpenRunReport = false;
+                        view.postDelayed(MainActivity.this::openRunReportInWeb, 300);
+                    }
                 }
                 // 페이지를 다 읽은 뒤 화면이 그려질 시간을 조금 주고 시작 화면을 닫는다
                 view.postDelayed(() -> isWebReady = true, 200);
@@ -212,6 +222,12 @@ public class MainActivity extends AppCompatActivity {
                 stopService(new Intent(MainActivity.this, RunTrackingService.class));
             }
 
+            // 이번 달 런닝 요약 문장을 저장해 둔다 → 다음 달 1일 오전 8시 알림에 쓰인다 (run-log.js)
+            @JavascriptInterface
+            public void setMonthlyRunSummary(String month, String text) {
+                MonthlyReportScheduler.saveSummary(getApplicationContext(), month, text);
+            }
+
             // 위치 권한이 이미 허용되어 있는지
             @JavascriptInterface
             public boolean hasLocationPermission() {
@@ -233,6 +249,9 @@ public class MainActivity extends AppCompatActivity {
         NotificationHelper.requestAtStartup(this, new String[0]);
 
         // 5. 루틴노트 화면 열기
+        //    매월 1일 런닝 보고서 알림을 예약해 두고, 그 알림을 눌러서 열었으면 보고서를 띄울 준비를 한다
+        MonthlyReportScheduler.scheduleNext(getApplicationContext());
+        pendingOpenRunReport = getIntent().getBooleanExtra(MonthlyReportReceiver.EXTRA_OPEN_RUN_REPORT, false);
         webView.loadUrl(START_URL);
 
         // 6. 뒤로가기 버튼: 먼저 웹 화면(app.js 의 handleAppBack)에 맡긴다
@@ -253,6 +272,26 @@ public class MainActivity extends AppCompatActivity {
                         });
             }
         });
+    }
+
+    // 앱이 이미 켜져 있을 때 보고서 알림을 누르면 여기로 들어온다
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (!intent.getBooleanExtra(MonthlyReportReceiver.EXTRA_OPEN_RUN_REPORT, false)) return;
+        if (isPageLoaded) {
+            openRunReportInWeb();
+        } else {
+            pendingOpenRunReport = true;
+        }
+    }
+
+    // 웹(run-log.js)의 지난달 보고서 화면을 연다
+    private void openRunReportInWeb() {
+        webView.evaluateJavascript(
+                "(typeof openRunReportFromNotification === 'function') && openRunReportFromNotification()",
+                null);
     }
 
     // 위치 권한(정확한 위치 또는 대략적인 위치)이 허용되어 있는지

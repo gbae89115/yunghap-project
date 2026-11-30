@@ -51,7 +51,7 @@ const demoUserId = 'testuser';
 const userDataKeys = ['workout', 'bodyProfile', 'bodyRecords', 'dietGoal', 'exerciseLogs', 'gpsLogs'];
 
 // 메뉴 하위 화면은 하단 탭에서 '메뉴'가 선택된 것으로 표시한다
-const subPageParentNav = { 'tab-calorie': 'tab-menu', 'tab-bmr': 'tab-menu' };
+const subPageParentNav = { 'tab-calorie': 'tab-menu', 'tab-bmr': 'tab-menu', 'tab-runlog': 'tab-running', 'tab-runreport': 'tab-running', 'tab-workreport': 'tab-menu' };
 
 // TODAY_ROUTINE_SELECTION.routine_type 과 같은 값 (RUNNING / WEIGHT / REST), 직접 입력은 CUSTOM
 const defaultRoutineNames = {
@@ -512,7 +512,7 @@ function createModalRoutineRow(item, dateStr) {
     rightElement.className = 'flex items-center space-x-1.5';
 
     const badgeElement = document.createElement('span');
-    badgeElement.className = `text-[9px] font-bold px-1.5 py-0.5 rounded ${item.completed ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-300'}`;
+    badgeElement.className = `text-[11px] font-bold px-1.5 py-0.5 rounded ${item.completed ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-300'}`;
     badgeElement.textContent = item.completed ? '완료' : '미완료';
 
     const deleteButton = document.createElement('button');
@@ -1229,6 +1229,7 @@ async function beginSession(account, isFreshLogin) {
 
     switchTab('tab-today');
     if (isFreshLogin) showToast(`${getDisplayName()} 님, 환영해요!`);
+    if (typeof syncMonthlyRunSummary === 'function') syncMonthlyRunSummary(); // 로그인한 사람 기준으로 알림 문장 갱신 (js/run-log.js)
 }
 
 function closeAllModals() {
@@ -1243,6 +1244,10 @@ function logout() {
     closeAllModals();
     resetClock();
     if (isRunning) toggleRunningSimulation();
+    // 다음 사람이 로그인했을 때 이전 사람의 런닝 경로·거리가 섞이지 않게 비운다 (kakao-map.js)
+    if (typeof resetRunningData === 'function') resetRunningData(true);
+    // 매월 1일 알림에 이전 사람의 기록 문장이 나가지 않게 지운다 (run-log.js)
+    if (window.RoutineNoteApp && RoutineNoteApp.setMonthlyRunSummary) RoutineNoteApp.setMonthlyRunSummary('', '');
 
     currentUser = null;
     profileName = '';
@@ -1545,6 +1550,7 @@ function refreshAllViews() {
     renderCalendarEvents();
     renderStreak();
     if (typeof renderStartGuide === 'function') renderStartGuide(); // 시작 가이드 (js/guide.js)
+    if (typeof syncMonthlyRunSummary === 'function') syncMonthlyRunSummary(); // 매월 1일 알림 문장 최신으로 (js/run-log.js)
 
     if (currentUser !== null) {
         renderMyPage();
@@ -2878,9 +2884,13 @@ async function finishRunningAndSave() {
         recordDate: getTodayKey(),
         distance: Number(distanceKm.toFixed(2)),
         calories: Math.round(caloriesBurned),
-        durationSec: secondsElapsed
+        durationSec: secondsElapsed,
+        // 월별 기록에서 코스를 다시 그리기 위해 경로와 시작 시각도 저장한다 (kakao-map.js)
+        route: typeof getRunRouteForStorage === 'function' ? getRunRouteForStorage() : [],
+        startedAt: typeof runStartedAt !== 'undefined' && runStartedAt ? runStartedAt : new Date().toISOString()
     });
     await saveStoredValue('gpsLogs', gpsLogs);
+    if (typeof syncMonthlyRunSummary === 'function') syncMonthlyRunSummary(); // 매월 1일 알림 문장 갱신 (run-log.js)
     // 서버가 준비되면 여기서 saveGpsRecord(selectionId, distance, calories, routePath) 를 호출한다.
     // 서버(MySQL)에도 저장한다. 실패해도 기기 저장은 유지된다.
         const savedToServer = await saveGpsRecord(
