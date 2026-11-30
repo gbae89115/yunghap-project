@@ -40,7 +40,7 @@ async function saveGpsRecord(selectionId, distance, calories, routePath) {
         const response = await fetch(`${API_BASE_URL}/workout/gps`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ selectionId, distance, calories, routePath })
+            body: JSON.stringify({ selectionId, distance, calories, routePath, userId: currentUser ? currentUser.userId : null })
         });
         const data = await response.json();
         if (data.success) console.log('GPS 기록 서버 저장 완료, gpsId =', data.gpsId);
