@@ -1177,7 +1177,18 @@ function bindAuthEvents() {
     document.getElementById('authModeToggle').addEventListener('click', () => {
         setAuthMode(authMode === 'login' ? 'join' : 'login');
     });
-    document.getElementById('kakaoLoginButton').addEventListener('click', () => startKakaoLogin());
+    document.getElementById('kakaoLoginButton').addEventListener('click', () => {
+        // 서버가 쉬고 있으면 카카오 화면이 뜨기까지 시간이 걸리므로 멈춘 것처럼 보이지 않게 안내한다
+        setAuthBusy(true);
+        setAuthMessage('카카오 로그인으로 이동하는 중이에요. 처음에는 30초쯤 걸릴 수 있어요.');
+        startKakaoLogin();
+    });
+    // 카카오 화면에서 뒤로 돌아오면 버튼을 다시 쓸 수 있게 한다
+    window.addEventListener('pageshow', (event) => {
+        if (!event.persisted) return;
+        setAuthBusy(false);
+        setAuthMessage('');
+    });
 }
 
 async function handleAuthSubmit(event) {
@@ -2870,14 +2881,18 @@ function closeSuccessModal() {
 /* ==========================================
    런닝 종료 및 기록 저장 (와이어프레임 16~19번): GPS_LOG
    ========================================== */
+let isSavingRun = false; // 저장 중에 버튼을 또 눌러 기록이 두 번 들어가지 않게 막는다
+
 async function finishRunningAndSave() {
-    if (currentUser === null) return;
+    if (currentUser === null || isSavingRun) return;
 
     if (secondsElapsed <= 0 || distanceKm <= 0) {
         showToast('저장할 런닝 기록이 없어요. 트래킹을 먼저 시작해 주세요.');
         return;
     }
     if (isRunning) toggleRunningSimulation();
+    isSavingRun = true;
+    document.getElementById('finishRunButton').disabled = true;
 
     gpsLogs.push({
         gpsId: gpsLogs.reduce((maxId, log) => Math.max(maxId, log.gpsId || 0), 0) + 1,
@@ -2891,14 +2906,14 @@ async function finishRunningAndSave() {
     });
     await saveStoredValue('gpsLogs', gpsLogs);
     if (typeof syncMonthlyRunSummary === 'function') syncMonthlyRunSummary(); // 매월 1일 알림 문장 갱신 (run-log.js)
-    // 서버가 준비되면 여기서 saveGpsRecord(selectionId, distance, calories, routePath) 를 호출한다.
     // 서버(MySQL)에도 저장한다. 실패해도 기기 저장은 유지된다.
-        const savedToServer = await saveGpsRecord(
-            null,
-            Number(distanceKm.toFixed(2)),
-            Math.round(caloriesBurned),
-            getRunPathForSave()
-        );
+    // 서버가 쉬고 있으면 응답이 30초 넘게 걸릴 수 있어서, 기다리지 않고 결과만 나중에 알려 준다.
+    const serverSave = saveGpsRecord(
+        null,
+        Number(distanceKm.toFixed(2)),
+        Math.round(caloriesBurned),
+        getRunPathForSave()
+    );
     // 오늘의 런닝 항목을 완료 처리한다 (없으면 새로 만든다)
     const todayKey = getTodayKey();
     const wasCompleted = getDayStatus(workoutState[todayKey]) === 'completed';
@@ -2915,8 +2930,13 @@ async function finishRunningAndSave() {
     workoutState[todayKey] = routines;
 
     await commitWorkoutChange();
-    resetRunningData();
-    showToast(savedToServer ? '런닝 기록을 저장했어요.' : '기기에는 저장했지만 서버 저장은 실패했어요.');
+    resetRunningData(true);
+    isSavingRun = false;
+    document.getElementById('finishRunButton').disabled = false;
+    showToast('런닝 기록을 저장했어요.');
+    serverSave.then((savedToServer) => {
+        if (!savedToServer) showToast('기기에는 저장했지만 서버 저장은 실패했어요.');
+    });
 
     if (!wasCompleted && getDayStatus(workoutState[todayKey]) === 'completed') {
         openSuccessModal();

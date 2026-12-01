@@ -339,7 +339,10 @@
                         <div class="run-avg-cell"><span>페이스 (/km)</span><strong id="rlAvgPace">-</strong></div>
                         <div class="run-avg-cell"><span>칼로리</span><strong id="rlAvgKcal">-</strong></div>
                     </div>
-                    <p id="rlEmpty" class="run-empty hidden">이 달에는 런닝 기록이 없어요.</p>
+                    <div id="rlEmpty" class="hidden text-center">
+                        <p class="run-empty">이 달에는 런닝 기록이 없어요.</p>
+                        <button type="button" onclick="goStartRun()" class="run-empty-action"><i class="fa-solid fa-person-running" aria-hidden="true"></i> 런닝 시작하기</button>
+                    </div>
                 </div>
             </div>
             <button type="button" onclick="openRunReport()" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 rounded-xl text-sm shadow-md shadow-brand-500/20 flex items-center justify-center gap-2 transition active:scale-98">
@@ -356,6 +359,7 @@
                 <p class="text-xs font-bold text-blue-100">지난달 기록이에요!</p>
                 <h3 id="rrTitle" class="text-lg font-black mt-0.5">-</h3>
                 <p id="rrLead" class="text-xs text-blue-100 mt-1">-</p>
+                <button type="button" id="rrEmptyAction" onclick="goStartRun()" class="hero-empty-action hidden"><i class="fa-solid fa-person-running" aria-hidden="true"></i> 런닝 시작하러 가기</button>
             </div>
             <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60 space-y-3">
                 <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-2"><i class="fa-solid fa-chart-simple text-brand-500" aria-hidden="true"></i> 한 달 합계</h3>
@@ -399,6 +403,7 @@
                     </div>
                 </div>
                 <p id="wrLead" class="text-xs text-blue-100 mt-1">-</p>
+                <button type="button" id="wrEmptyAction" onclick="switchTab('tab-today')" class="hero-empty-action hidden"><i class="fa-solid fa-list-check" aria-hidden="true"></i> 오늘 루틴 하러 가기</button>
             </div>
             <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60 space-y-3">
                 <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-2"><i class="fa-solid fa-calendar-check text-purple-500" aria-hidden="true"></i> 운동한 날</h3>

@@ -100,12 +100,18 @@ async function retryServerConnection() {
     }
 }
 
+// 무료 서버는 쉬다가 깨어나는 데 30초쯤 걸리므로, 앱을 켜자마자 미리 깨워 둔다 (결과는 보지 않는다)
+function wakeServerQuietly() {
+    fetch(netServerRoot, { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
+}
+
 function bindNetStatus() {
     watchServerRequests();
 
     window.addEventListener('offline', () => showNetBanner('offline'));
     window.addEventListener('online', () => showNetBanner('ok'));
     if (!navigator.onLine) showNetBanner('offline');
+    else wakeServerQuietly();
 
     document.getElementById('netBannerRetry').addEventListener('click', retryServerConnection);
 

@@ -465,6 +465,7 @@ function resetRunningData(silent = false) {
     runCoords = [];
     runStartedAt = '';
     lastRunPoint = null;
+    lastAddressPoint = null; // 다음 런닝의 첫 좌표에서 주소를 바로 다시 구한다
     if (kakaoPolyline) kakaoPolyline.setPath([]);
     clearRunStartFlag();
 
