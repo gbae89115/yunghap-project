@@ -242,6 +242,23 @@ function renderRunLogCalendar(runs) {
     }
 }
 
+// 빈 화면에서 런닝 화면으로 바로 보내는 버튼
+function goStartRun() {
+    switchTab('tab-running');
+}
+
+function createEmptyAction(label) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'run-empty-action';
+    const icon = document.createElement('i');
+    icon.className = 'fa-solid fa-person-running';
+    icon.setAttribute('aria-hidden', 'true');
+    button.append(icon, ` ${label}`);
+    button.addEventListener('click', goStartRun);
+    return button;
+}
+
 function renderRunLogDayDetail(runs) {
     const box = document.getElementById('runLogDayDetail');
     box.replaceChildren();
@@ -251,6 +268,7 @@ function renderRunLogDayDetail(runs) {
         hint.className = 'run-empty';
         hint.textContent = runs.length > 0 ? '파란 날짜를 누르면 그날 기록을 볼 수 있어요.' : '이 달에는 런닝 기록이 없어요.';
         box.appendChild(hint);
+        if (runs.length === 0 && runLogMonth === toMonthKey(new Date())) box.appendChild(createEmptyAction('런닝 시작하기'));
         return;
     }
 
@@ -263,8 +281,9 @@ function renderRunLogDayDetail(runs) {
     if (dayRuns.length === 0) {
         const empty = document.createElement('p');
         empty.className = 'run-empty';
-        empty.textContent = '이날은 런닝 기록이 없어요.';
+        empty.textContent = runLogSelectedDay === getTodayKey() ? '오늘은 아직 런닝 기록이 없어요.' : '이날은 런닝 기록이 없어요.';
         box.appendChild(empty);
+        if (runLogSelectedDay === getTodayKey()) box.appendChild(createEmptyAction('지금 런닝 시작하기'));
         return;
     }
 
@@ -319,6 +338,7 @@ function renderRunReport() {
     rlText('rrLead', s.count > 0
         ? `${month}월에 ${s.count}번, 모두 ${s.totalKm.toFixed(1)}km를 달렸어요.`
         : `${month}월에는 런닝 기록이 없어요. 이번 달엔 한 번 달려 볼까요?`);
+    document.getElementById('rrEmptyAction').classList.toggle('hidden', s.count > 0);
 
     rlText('rrCount', `${s.count}회`);
     rlText('rrTotalKm', `${s.totalKm.toFixed(1)}km`);

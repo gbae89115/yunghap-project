@@ -134,6 +134,7 @@ function renderWorkReport() {
     rlText('wrLead', s.activeDays > 0
         ? `${month}월에 ${s.activeDays}일 운동했어요.${s.longestStreak >= 2 ? ` 가장 길게 ${s.longestStreak}일 연속으로 해냈어요.` : ''}`
         : `${month}월에는 운동 기록이 없어요.`);
+    document.getElementById('wrEmptyAction').classList.toggle('hidden', s.activeDays > 0);
     document.getElementById('wrNextBtn').disabled = workReportMonth >= toMonthKey(new Date());
 
     // 운동한 날
