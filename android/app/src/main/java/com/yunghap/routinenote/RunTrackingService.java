@@ -14,11 +14,18 @@ public class RunTrackingService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(RunNotification.NOTIFICATION_ID, RunNotification.build(this),
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
-        } else {
-            startForeground(RunNotification.NOTIFICATION_ID, RunNotification.build(this));
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(RunNotification.NOTIFICATION_ID, RunNotification.build(this),
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            } else {
+                startForeground(RunNotification.NOTIFICATION_ID, RunNotification.build(this));
+            }
+        } catch (RuntimeException e) {
+            // 위치 권한이 없거나(안드로이드 14 이상) 시스템이 막으면 앱이 꺼지지 않게 서비스만 접는다
+            // (러닝 기록은 화면에서 계속된다)
+            stopSelf();
+            return START_NOT_STICKY;
         }
         isRunning = true;
         return START_NOT_STICKY;
