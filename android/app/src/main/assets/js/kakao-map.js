@@ -265,6 +265,14 @@ let runWatchId = null;          // watchPosition 번호
 let runPath = [];               // 지도에 그릴 실제 이동 좌표들
 let lastRunPoint = null;        // 직전 좌표 {lat, lng}
 let outsideKoreaWarned = false; // 한국 밖 안내를 한 번만 띄우기 위함
+let gpsErrorWarned = false;     // GPS 오류 안내도 트래킹을 시작할 때마다 한 번만 띄운다 (15초마다 반복되지 않게)
+
+// GPS 오류를 한국어로 안내한다 (err.code 1: 권한 없음, 2: 위치 꺼짐·신호 없음, 3: 시간 초과)
+function getGpsErrorMessage(err) {
+    if (err && err.code === 1) return '위치 권한이 꺼져 있어 GPS를 받을 수 없어요. 설정 > 애플리케이션 > 루틴노트 > 권한에서 켜 주세요.';
+    if (err && err.code === 2) return '휴대폰 위치(GPS)가 꺼져 있거나 신호가 없어요. 위치를 켜고 하늘이 보이는 곳으로 가 보세요.';
+    return 'GPS 신호를 찾는 중이에요. 하늘이 보이는 곳에서 잠시 기다려 주세요.';
+}
 let runStartOverlay = null;     // 출발 지점 깃발
 let runCoords = [];             // 저장용 실제 이동 좌표 [[위도, 경도], ...] (카카오 지도가 없어도 기록)
 let runStartedAt = '';          // 이번 런닝을 처음 시작한 시각 (ISO)
@@ -387,6 +395,7 @@ function toggleRunningSimulation() {
         setGpsStatus('searching');
         if (!runStartedAt) runStartedAt = new Date().toISOString();
         outsideKoreaWarned = false;
+        gpsErrorWarned = false;
         btnText.textContent = "일시 정지";
         btnIcon.className = "fa-solid fa-pause";
 
@@ -401,8 +410,10 @@ function toggleRunningSimulation() {
         runWatchId = navigator.geolocation.watchPosition(
             onRunPosition,
             (err) => {
-                setGpsStatus('error');
-                showToast('GPS 신호를 받지 못했어요: ' + err.message);
+                setGpsStatus(err && err.code === 3 ? 'searching' : 'error'); // 시간 초과는 아직 찾는 중
+                if (gpsErrorWarned) return;
+                gpsErrorWarned = true;
+                showToast(getGpsErrorMessage(err));
             },
             { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
         );
