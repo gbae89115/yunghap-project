@@ -442,6 +442,11 @@ button.clock-icon-btn:hover { background: rgba(100, 116, 139, 0.15); }
 .dark .run-day:disabled { color: #475569; }
 .run-day-heading { font-size: 12px; font-weight: 700; color: #334155; }
 .dark .run-day-heading { color: #e2e8f0; }
+/* BMI 게이지 색 범례 (index.html 다이어트/BMI 탭) */
+.bmi-legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; }
+.bmi-legend li { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: #475569; }
+.dark .bmi-legend li { color: #cbd5e1; }
+.bmi-dot { display: inline-block; width: 8px; height: 8px; border-radius: 9999px; }
 .run-empty { font-size: 12px; color: #94a3b8; text-align: center; padding: 12px 0; }
 /* 빈 화면에서 바로 시작하게 하는 버튼 */
 .run-empty-action {

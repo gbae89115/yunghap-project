@@ -1265,6 +1265,11 @@ function logout() {
     isAlarmEnabled = true;
     workoutState = {};
     workoutLogs = [];
+    // 다음 사람이 초기값 설정을 하는 동안에도 이전 사람의 기록이 남지 않게 비운다
+    gpsLogs = [];
+    exerciseLogs = {};
+    bodyRecords = [];
+    dietGoal = null;
     isWorkoutLoaded = false;
     isWorkoutCustom = false;
 
@@ -2112,21 +2117,27 @@ function appendSvgText(svg, attributes, text) {
     svg.appendChild(textElement);
 }
 
+// 그래프 글자 크기 (viewBox 300 기준: 360px 화면에서도 11px 이상으로 보이게)
+const chartFontSize = 11.5;
+
 // 기간(시작일 ~ 종료일)을 가로축으로, 일일 체중 기록을 점으로 그린다
 function drawWeightChart(progress) {
     const svg = document.getElementById('weightChartSvg');
     svg.replaceChildren();
 
-    const showMessage = (message) => {
-        appendSvgText(svg, { x: 150, y: 60, 'font-size': 10, fill: '#94a3b8', 'text-anchor': 'middle' }, message);
+    // 안내 문구: 줄마다 따로 그린다 (그래프 폭을 넘지 않게)
+    const showMessage = (lines) => {
+        lines.forEach((line, index) => {
+            appendSvgText(svg, { x: 150, y: 56 + index * 18, 'font-size': chartFontSize, fill: '#94a3b8', 'text-anchor': 'middle' }, line);
+        });
     };
 
     if (dietGoal === null) {
-        showMessage('다이어트 기간을 먼저 설정해 주세요.');
+        showMessage(['다이어트 기간을 먼저 설정해 주세요.']);
         return;
     }
     if (progress === null) {
-        showMessage('기간 안에 체중 기록이 없어요. 오늘 체중을 기록해 보세요.');
+        showMessage(['기간 안에 체중 기록이 없어요.', '오늘 체중을 기록해 보세요.']);
         return;
     }
 
@@ -2155,7 +2166,7 @@ function drawWeightChart(progress) {
             x1: 32, y1: lineY, x2: 290, y2: lineY, stroke: '#cbd5e1', 'stroke-dasharray': 2
         }));
         const labelValue = maxValue - ((lineY - 16) / 72) * (maxValue - minValue);
-        appendSvgText(svg, { x: 28, y: lineY + 3, 'font-size': 8, fill: '#94a3b8', 'text-anchor': 'end' },
+        appendSvgText(svg, { x: 28, y: lineY + 4, 'font-size': chartFontSize, fill: '#94a3b8', 'text-anchor': 'end' },
             `${labelValue}kg`);
     });
 
@@ -2166,7 +2177,7 @@ function drawWeightChart(progress) {
         svg.appendChild(createSvgElement('line', {
             x1: todayX, y1: 12, x2: todayX, y2: 92, stroke: '#94a3b8', 'stroke-width': 1, 'stroke-dasharray': '2 2'
         }));
-        appendSvgText(svg, { x: todayX, y: 9, 'font-size': 7.5, fill: '#64748b', 'text-anchor': 'middle' }, '오늘');
+        appendSvgText(svg, { x: todayX, y: 10, 'font-size': chartFontSize, fill: '#64748b', 'text-anchor': 'middle' }, '오늘');
     }
 
     // 목표 체중선
@@ -2175,7 +2186,7 @@ function drawWeightChart(progress) {
         svg.appendChild(createSvgElement('line', {
             x1: 32, y1: goalY, x2: 290, y2: goalY, stroke: '#10b981', 'stroke-width': 1.5, 'stroke-dasharray': '4 3'
         }));
-        appendSvgText(svg, { x: 290, y: goalY - 3, 'font-size': 8, fill: '#059669', 'font-weight': 'bold', 'text-anchor': 'end' },
+        appendSvgText(svg, { x: 290, y: goalY - 4, 'font-size': chartFontSize, fill: '#059669', 'font-weight': 'bold', 'text-anchor': 'end' },
             `목표 ${progress.targetWeight}kg`);
     }
 
@@ -2212,9 +2223,9 @@ function drawWeightChart(progress) {
 
     // 가로축: 시작일 / 종료일
     const formatAxisDate = (dateKey) => `${Number(dateKey.slice(5, 7))}/${Number(dateKey.slice(8, 10))}`;
-    appendSvgText(svg, { x: 36, y: 108, 'font-size': 8, fill: '#64748b', 'text-anchor': 'start' },
+    appendSvgText(svg, { x: 36, y: 110, 'font-size': chartFontSize, fill: '#64748b', 'text-anchor': 'start' },
         `${formatAxisDate(dietGoal.startDate)} 시작`);
-    appendSvgText(svg, { x: 288, y: 108, 'font-size': 8, fill: '#64748b', 'text-anchor': 'end' },
+    appendSvgText(svg, { x: 288, y: 110, 'font-size': chartFontSize, fill: '#64748b', 'text-anchor': 'end' },
         `${formatAxisDate(dietGoal.endDate)} 종료`);
 
     svg.setAttribute('aria-label',

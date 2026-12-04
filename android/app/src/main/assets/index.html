@@ -10,7 +10,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
-    <title>RoutineNote - 스마트 루틴 & GPS 노트</title >
+    <title>RoutineNote - 스마트 루틴 & GPS 노트</title>
 
     <!-- 화면 라이브러리는 인터넷 없이도 뜨도록 앱 안(vendor/)에 넣어 둔다
          (받는 방법: 저장소 맨 위에서 bash tools/download-vendor.sh) -->
@@ -576,11 +576,6 @@
                             <path d="M 100 20 A 80 80 0 0 1 140 30.7" fill="none" stroke="#10b981" stroke-width="18" />
                             <path d="M 140 30.7 A 80 80 0 0 1 180 100" fill="none" stroke="#3b82f6" stroke-width="18" />
 
-                            <text x="35" y="85" font-size="7.5" font-weight="bold" fill="#ffffff">비만</text>
-                            <text x="70" y="45" font-size="7.5" font-weight="bold" fill="#ffffff">과체중</text>
-                            <text x="118" y="45" font-size="7.5" font-weight="bold" fill="#ffffff">정상</text>
-                            <text x="150" y="85" font-size="7.5" font-weight="bold" fill="#ffffff">저체중</text>
-
                             <!-- Gauge Pointer Needle -->
                             <g id="bmiGaugeNeedle" class="gauge-needle" style="transform: rotate(25deg);">
                                 <polygon points="100,25 96,100 104,100" fill="#1e293b" class="dark:fill-slate-100" />
@@ -589,6 +584,13 @@
                             </g>
                         </svg>
                     </div>
+                    <!-- 게이지 색 구간 이름 (왼쪽부터 순서대로) -->
+                    <ul class="bmi-legend" aria-label="BMI 구간 색">
+                        <li><span class="bmi-dot" style="background:#ef4444"></span>비만</li>
+                        <li><span class="bmi-dot" style="background:#f59e0b"></span>과체중</li>
+                        <li><span class="bmi-dot" style="background:#10b981"></span>정상</li>
+                        <li><span class="bmi-dot" style="background:#3b82f6"></span>저체중</li>
+                    </ul>
                 </div>
 
                 <div class="bg-slate-50 dark:bg-slate-900/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/60 text-xs space-y-2 text-slate-700 dark:text-slate-200">
