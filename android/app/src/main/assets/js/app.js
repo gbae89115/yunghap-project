@@ -1076,14 +1076,23 @@ function checkCredentialFormat(userId, password) {
     return '';
 }
 
-async function requestLogin(userId) {
-    await simulateServerDelay(250);
-
-    const account = findAccount(userId);
+// 서버 로그인에 성공한 계정을 기기 계정 목록에도 둔다 (앱을 다시 켜도 로그인 유지)
+function rememberLocalAccount(userId) {
+    let account = findAccount(userId);
     if (account === null) {
-        return { ok: false, message: '가입되지 않은 아이디예요. Join 을 눌러 가입해 주세요.' };
+        account = { userId: userId, provider: 'local', createdAt: getTodayKey() };
+        const accounts = getAccounts();
+        accounts.push(account);
+        writeStorage('accounts', accounts);
     }
-    return { ok: true, account: account };
+    return account;
+}
+
+// 서버(MySQL)에서 아이디·비밀번호를 확인한다 (requestServerAuth: api.js)
+async function requestLogin(userId, password) {
+    const result = await requestServerAuth('login', userId, password);
+    if (!result.ok) return result;
+    return { ok: true, account: rememberLocalAccount(userId) };
 }
 
 async function requestJoin(userId, password, confirmPassword) {
@@ -1092,15 +1101,11 @@ async function requestJoin(userId, password, confirmPassword) {
     if (password !== confirmPassword) {
         return { ok: false, message: '비밀번호 확인이 일치하지 않아요.' };
     }
-    if (findAccount(userId) !== null) {
-        return { ok: false, message: '이미 사용 중인 아이디예요.' };
-    }
 
-    const account = { userId: userId, provider: 'local', createdAt: getTodayKey() };
-    const accounts = getAccounts();
-    accounts.push(account);
-    writeStorage('accounts', accounts);
-    return { ok: true, account: account };
+    // 서버(MySQL)에 가입한다. 비밀번호는 서버에서 해시로 저장된다.
+    const result = await requestServerAuth('signup', userId, password);
+    if (!result.ok) return result;
+    return { ok: true, account: rememberLocalAccount(userId) };
 }
 
 // 실제로는 카카오 로그인 SDK 로 받은 토큰을 서버가 검증한 뒤 USER(provider='kakao')를 만든다
@@ -1207,7 +1212,7 @@ async function handleAuthSubmit(event) {
     setAuthBusy(true);
     const result = authMode === 'join'
         ? await requestJoin(userId, password, confirmPassword)
-        : await requestLogin(userId);
+        : await requestLogin(userId, password);
     setAuthBusy(false);
 
     if (!result.ok) {
