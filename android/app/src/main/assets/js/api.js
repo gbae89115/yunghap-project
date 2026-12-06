@@ -157,3 +157,23 @@ async function handleWithdraw() {
     logout();
     showToast('회원탈퇴가 완료되었어요. 이용해 주셔서 감사합니다.');
 }
+
+// ==========================================
+// 일반 회원가입 / 로그인 (서버 MySQL USER 테이블)
+// 결과: { ok: true } 또는 { ok: false, message }
+// ==========================================
+async function requestServerAuth(path, userId, password) {
+    try {
+        const response = await fetch(`${API_BASE_URL}/auth/${path}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId, password })
+        });
+        const data = await response.json();
+        if (data.success) return { ok: true };
+        return { ok: false, message: data.message || '요청을 처리하지 못했어요.' };
+    } catch (error) {
+        console.error('서버 인증 실패:', error);
+        return { ok: false, message: '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.' };
+    }
+}

@@ -1,6 +1,7 @@
 const express = require('express');
 const mysql = require('mysql2/promise');
 const cors = require('cors');
+const crypto = require('crypto');
 require('dotenv').config();
 
 const app = express();
@@ -222,6 +223,69 @@ app.delete('/api/auth/account', async (req, res) => {
   } catch (error) {
     console.error('Withdraw error:', error.message);
     res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ==========================================
+// 6. 일반 회원가입 / 로그인
+//    비밀번호는 Node 기본 crypto.scrypt 로 해시해서 저장한다 (원래 비밀번호는 저장하지 않음)
+//    저장 형식: scrypt$<salt hex>$<hash hex>
+// ==========================================
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(password, salt, 64);
+  return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`;
+}
+
+function verifyPassword(password, stored) {
+  if (typeof stored !== 'string' || !stored.startsWith('scrypt$')) return false;
+  const [, saltHex, hashHex] = stored.split('$');
+  const expected = Buffer.from(hashHex, 'hex');
+  const actual = crypto.scryptSync(password, Buffer.from(saltHex, 'hex'), expected.length);
+  return crypto.timingSafeEqual(actual, expected);
+}
+
+function checkCredentialFormat(userId, password) {
+  if (typeof userId !== 'string' || !/^[a-zA-Z0-9_]{4,20}$/.test(userId)) return '아이디는 영문, 숫자, _ 로 4~20자여야 해요.';
+  if (typeof password !== 'string' || password.length < 6) return '비밀번호는 6자 이상 입력해 주세요.';
+  return '';
+}
+
+// 6-1. 회원가입
+app.post('/api/auth/signup', async (req, res) => {
+  const { userId, password } = req.body || {};
+  const formatError = checkCredentialFormat(userId, password);
+  if (formatError) return res.status(400).json({ success: false, message: formatError });
+
+  try {
+    const [rows] = await pool.query('SELECT user_id FROM `USER` WHERE user_id = ?', [userId]);
+    if (rows.length > 0) return res.status(409).json({ success: false, message: '이미 사용 중인 아이디예요.' });
+
+    await pool.query(
+      "INSERT INTO `USER` (user_id, password, provider) VALUES (?, ?, 'LOCAL')",
+      [userId, hashPassword(password)]
+    );
+    res.json({ success: true, userId, provider: 'LOCAL' });
+  } catch (error) {
+    console.error('Signup error:', error.message);
+    res.status(500).json({ success: false, message: '가입 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.' });
+  }
+});
+
+// 6-2. 로그인
+app.post('/api/auth/login', async (req, res) => {
+  const { userId, password } = req.body || {};
+  const wrong = { success: false, message: '아이디 또는 비밀번호가 맞지 않아요.' };
+  if (typeof userId !== 'string' || typeof password !== 'string') return res.status(400).json(wrong);
+
+  try {
+    const [rows] = await pool.query('SELECT user_id, password, provider FROM `USER` WHERE user_id = ?', [userId]);
+    // 카카오 회원(비밀번호 없음)은 일반 로그인 불가
+    if (rows.length === 0 || !verifyPassword(password, rows[0].password)) return res.status(401).json(wrong);
+    res.json({ success: true, userId: rows[0].user_id, provider: 'LOCAL' });
+  } catch (error) {
+    console.error('Login error:', error.message);
+    res.status(500).json({ success: false, message: '로그인 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.' });
   }
 });
 
