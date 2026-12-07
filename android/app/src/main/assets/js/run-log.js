@@ -131,6 +131,69 @@ function createRouteSvg(route, height) {
     return svg;
 }
 
+/* ---------- 코스를 카카오 지도 위에 그리기 ----------
+   카카오 지도를 쓸 수 있으면(SDK를 불러왔고 인터넷 연결됨) 실제 지도 위에 경로를 그리고,
+   아니면 지금처럼 경로 모양만 그린다 (createRouteSvg). 지도는 보기 전용 (끌기·확대 없음). */
+function canUseKakaoRouteMap() {
+    return typeof kakao !== 'undefined' && kakao.maps && typeof kakao.maps.Map === 'function' && navigator.onLine;
+}
+
+function getValidRoutePoints(route) {
+    return Array.isArray(route)
+        ? route.filter(p => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]))
+        : [];
+}
+
+function createRouteView(route, height) {
+    const points = getValidRoutePoints(route);
+    if (points.length < 2 || !canUseKakaoRouteMap()) return createRouteSvg(route, height);
+
+    const box = document.createElement('div');
+    box.className = 'run-route-map';
+    box.style.height = `${height}px`;
+    box.setAttribute('role', 'img');
+    box.setAttribute('aria-label', '그날 뛴 코스 (지도)');
+    // 지도는 화면에 붙어서 크기가 생긴 뒤에 그려야 한다
+    drawRouteMapWhenVisible(box, points, height, 0);
+    return box;
+}
+
+function drawRouteMapWhenVisible(box, points, height, tries) {
+    requestAnimationFrame(() => {
+        if (!box.isConnected) {
+            if (tries < 30) drawRouteMapWhenVisible(box, points, height, tries + 1);
+            return;
+        }
+        if (box.offsetWidth === 0) {
+            if (tries < 30) drawRouteMapWhenVisible(box, points, height, tries + 1);
+            return;
+        }
+        try {
+            const path = points.map(([lat, lng]) => new kakao.maps.LatLng(lat, lng));
+            const map = new kakao.maps.Map(box, {
+                center: path[0], level: 4,
+                draggable: false, scrollwheel: false, disableDoubleClickZoom: true, keyboardShortcuts: false
+            });
+            map.setZoomable(false);
+            new kakao.maps.Polyline({
+                map: map, path: path,
+                strokeWeight: 5, strokeColor: '#2563eb', strokeOpacity: 0.9, strokeStyle: 'solid'
+            });
+            const bounds = new kakao.maps.LatLngBounds();
+            path.forEach(point => bounds.extend(point));
+            map.setBounds(bounds, 20, 20, 20, 20);
+            // 출발(초록) · 도착(파랑) 점
+            [[path[0], 'is-start'], [path[path.length - 1], 'is-end']].forEach(([position, kind]) => {
+                const dot = document.createElement('span');
+                dot.className = `run-map-dot ${kind}`;
+                new kakao.maps.CustomOverlay({ map: map, position: position, content: dot, xAnchor: 0.5, yAnchor: 0.5 });
+            });
+        } catch (error) {
+            box.replaceWith(createRouteSvg(points, height));
+        }
+    });
+}
+
 // 기록 한 개 카드: 코스 그림 + 거리·시간·페이스·칼로리
 function createRunCard(run, titleText) {
     const card = document.createElement('div');
@@ -143,7 +206,7 @@ function createRunCard(run, titleText) {
         card.appendChild(title);
     }
 
-    card.appendChild(createRouteSvg(run.route, 110));
+    card.appendChild(createRouteView(run.route, 150));
 
     const stats = document.createElement('div');
     stats.className = 'run-card-stats';

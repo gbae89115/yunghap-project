@@ -11,10 +11,20 @@
    saveStoredValue, persistWorkoutState, refreshAllViews), run-log.js (toMonthKey, shiftMonthKey),
    kakao-map.js (getDistanceKm, calculateRunCalories) */
 
-// 런닝 코스 (부천 중앙공원 · 상동호수공원 둘레를 도는 타원 코스)
+// 런닝 코스: 부평열우물숲(인천 부평구 십정동) 안쪽 둘레길, 한 바퀴 약 0.96km
+// 카카오맵에서 공원 모양을 따라 찍은 좌표 (북쪽 끝에서 시계 방향)
+const DEMO_PARK_LOOP = [
+    [37.47686, 126.69341], [37.47679, 126.69383], [37.47641, 126.6939], [37.47587, 126.69374],
+    [37.47529, 126.69358], [37.47472, 126.69338], [37.47414, 126.69316], [37.47368, 126.69293],
+    [37.47322, 126.6927], [37.4729, 126.69247], [37.47293, 126.69226], [37.47322, 126.69226],
+    [37.47368, 126.69232], [37.47414, 126.69241], [37.47472, 126.69255], [37.47529, 126.69274],
+    [37.47587, 126.69293], [37.47635, 126.6931], [37.47665, 126.69326]
+];
+
+// 두 가지로 돈다: 서쪽 입구에서 시계 방향 / 남쪽 끝에서 반시계 방향
 const DEMO_COURSES = [
-    { lat: 37.5036, lng: 126.7641, rLat: 0.0042, rLng: 0.0056 }, // 한 바퀴 약 3km
-    { lat: 37.5001, lng: 126.7506, rLat: 0.0030, rLng: 0.0040 }  // 한 바퀴 약 2.2km
+    { start: 16, clockwise: true },
+    { start: 9, clockwise: false }
 ];
 
 // 지난달 런닝: [날짜, 코스, 목표 거리(km), 페이스(초/km), 출발 시각]
@@ -39,22 +49,38 @@ const DEMO_WORKOUT_SETS = [
     [['데드리프트', 4, 70, 6], ['바벨 로우', 4, 40, 10], ['덤벨 컬', 3, 10, 12]]
 ];
 
+// 예시 코스를 바꾸면 숫자를 올린다: 예전 버전으로 채운 예시 런닝은 새 코스로 바꿔 넣는다
+const DEMO_VERSION = 2;
+
 function demoDateKey(monthKey, day) {
     return `${monthKey}-${String(day).padStart(2, '0')}`;
 }
 
-// 코스를 따라 목표 거리만큼 도는 경로 (좌표는 저장 방식과 같게 소수 5자리)
+// 둘레길을 따라 목표 거리만큼 도는 경로 (약 20m마다 한 점, 좌표는 저장 방식과 같게 소수 5자리)
 function buildDemoRoute(course, targetKm, seed) {
-    const lapKm = 2 * Math.PI * Math.sqrt(((course.rLat * 111.0) ** 2 + (course.rLng * 88.4) ** 2) / 2);
-    const turns = targetKm / lapKm;
-    const pointCount = Math.max(40, Math.round(targetKm * 25));
+    const loop = course.clockwise ? DEMO_PARK_LOOP : [...DEMO_PARK_LOOP].reverse();
+    const count = loop.length;
+    const start = course.clockwise ? course.start : count - 1 - course.start;
     const route = [];
-    for (let i = 0; i <= pointCount; i++) {
-        const angle = (i / pointCount) * turns * 2 * Math.PI + seed;
-        const wobble = 0.00008 * Math.sin(i * 1.7 + seed * 3); // 사람이 뛴 것처럼 살짝 흔들리게
-        const lat = course.lat + (course.rLat + wobble) * Math.sin(angle);
-        const lng = course.lng + (course.rLng + wobble) * Math.cos(angle);
-        route.push([Number(lat.toFixed(5)), Number(lng.toFixed(5))]);
+    // 사람이 뛴 것처럼 몇 m 정도 살짝 흔들리게
+    const addPoint = (lat, lng, index) => {
+        const wobble = 0.00002 * Math.sin(index * 1.3 + seed * 2);
+        route.push([Number((lat + wobble).toFixed(5)), Number((lng + wobble * 0.8).toFixed(5))]);
+    };
+
+    addPoint(loop[start][0], loop[start][1], 0);
+    let km = 0;
+    let pointIndex = 1;
+    for (let i = 0; km < targetKm; i++) {
+        const from = loop[(start + i) % count];
+        const to = loop[(start + i + 1) % count];
+        const segmentKm = getDistanceKm(from[0], from[1], to[0], to[1]);
+        const steps = Math.max(1, Math.round(segmentKm / 0.02));
+        for (let step = 1; step <= steps && km < targetKm; step++) {
+            const t = step / steps;
+            addPoint(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, pointIndex++);
+            km += segmentKm / steps;
+        }
     }
     return route;
 }
@@ -82,7 +108,8 @@ function addDemoRuns(monthKey) {
             calories: Math.round(calculateRunCalories(distance)),
             durationSec: Math.round(distance * paceSec),
             route: route,
-            startedAt: new Date(year, month - 1, day, hour, minute).toISOString()
+            startedAt: new Date(year, month - 1, day, hour, minute).toISOString(),
+            demoVersion: DEMO_VERSION
         });
     });
 }
@@ -156,12 +183,35 @@ function addDemoBodyRecords(monthKey) {
     });
 }
 
+// 예전 버전으로 채운 예시 런닝인지 (날짜와 출발 시각이 예시 목록과 같고 버전이 다름)
+function isOldDemoRun(run, monthKey) {
+    if (!(run.recordDate || '').startsWith(monthKey) || run.demoVersion === DEMO_VERSION || !run.startedAt) return false;
+    const started = new Date(run.startedAt);
+    return DEMO_RUNS.some(([day, , , , time]) => {
+        const [hour, minute] = time.split(':').map(Number);
+        return run.recordDate === demoDateKey(monthKey, day) && started.getHours() === hour && started.getMinutes() === minute;
+    });
+}
+
 // beginSession(app.js)에서 기록을 다 불러온 뒤 부른다
 async function fillDemoLastMonth() {
     if (typeof isDemoUser !== 'function' || !isDemoUser() || !isWorkoutLoaded) return;
     if (typeof toMonthKey !== 'function' || typeof getDistanceKm !== 'function') return;
 
     const monthKey = shiftMonthKey(toMonthKey(new Date()), -1);
+
+    // 예전 코스로 채운 예시 런닝이 있으면 새 코스로만 바꾼다 (운동·운동일지·체중은 그대로)
+    const oldDemoRuns = gpsLogs.filter(log => isOldDemoRun(log, monthKey));
+    if (oldDemoRuns.length > 0) {
+        for (let i = gpsLogs.length - 1; i >= 0; i--) {
+            if (oldDemoRuns.includes(gpsLogs[i])) gpsLogs.splice(i, 1);
+        }
+        addDemoRuns(monthKey);
+        await saveStoredValue('gpsLogs', gpsLogs);
+        refreshAllViews();
+        return;
+    }
+
     if (gpsLogs.some(log => (log.recordDate || '').startsWith(monthKey))) return; // 이미 지난달 런닝 기록이 있음
 
     addDemoRuns(monthKey);
