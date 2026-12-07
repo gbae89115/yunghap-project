@@ -131,6 +131,169 @@ function createRouteSvg(route, height) {
     return svg;
 }
 
+/* ---------- 코스를 카카오 지도 위에 그리기 ----------
+   카카오 지도를 쓸 수 있으면(SDK를 불러왔고 인터넷 연결됨) 실제 지도 위에 경로를 그리고,
+   아니면 지금처럼 경로 모양만 그린다 (createRouteSvg).
+   카드 안 지도는 화면 스크롤을 막지 않게 보기 전용이고, 누르면 끌기·확대가 되는 큰 지도로 열린다. */
+function canUseKakaoRouteMap() {
+    return typeof kakao !== 'undefined' && kakao.maps && typeof kakao.maps.Map === 'function' && navigator.onLine;
+}
+
+function getValidRoutePoints(route) {
+    return Array.isArray(route)
+        ? route.filter(p => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]))
+        : [];
+}
+
+function createRouteView(route, height, run) {
+    const points = getValidRoutePoints(route);
+    if (points.length < 2 || !canUseKakaoRouteMap()) return createRouteSvg(route, height);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'run-route-map-wrap';
+    const box = document.createElement('div');
+    box.className = 'run-route-map';
+    box.style.height = `${height}px`;
+    box.setAttribute('aria-hidden', 'true');
+
+    // 지도 위를 덮는 투명 버튼: 누르면 큰 지도로 연다
+    const openButton = document.createElement('button');
+    openButton.type = 'button';
+    openButton.className = 'run-route-map-hit';
+    openButton.setAttribute('aria-label', '코스를 큰 지도로 보기');
+    openButton.addEventListener('click', () => openRouteMapModal(points, run));
+    const badge = document.createElement('span');
+    badge.className = 'run-route-map-badge';
+    badge.setAttribute('aria-hidden', 'true');
+    const icon = document.createElement('i');
+    icon.className = 'fa-solid fa-expand';
+    badge.append(icon, ' 크게 보기');
+
+    wrap.append(box, openButton, badge);
+    // 지도는 화면에 붙어서 크기가 생긴 뒤에 그려야 한다
+    drawRouteMapWhenVisible(box, points, height, 0);
+    return wrap;
+}
+
+// 지도 한 장에 코스(파란 선)와 출발(초록)·도착(파랑) 점을 그린다
+function drawRouteOnMap(box, points, interactive) {
+    const path = points.map(([lat, lng]) => new kakao.maps.LatLng(lat, lng));
+    const map = new kakao.maps.Map(box, {
+        center: path[0], level: 4,
+        draggable: interactive, scrollwheel: interactive, disableDoubleClickZoom: !interactive, keyboardShortcuts: false
+    });
+    map.setZoomable(interactive);
+    new kakao.maps.Polyline({
+        map: map, path: path,
+        strokeWeight: interactive ? 6 : 5, strokeColor: '#2563eb', strokeOpacity: 0.9, strokeStyle: 'solid'
+    });
+    const bounds = new kakao.maps.LatLngBounds();
+    path.forEach(point => bounds.extend(point));
+    map.setBounds(bounds, 20, 20, 20, 20);
+    [[path[0], 'is-start'], [path[path.length - 1], 'is-end']].forEach(([position, kind]) => {
+        const dot = document.createElement('span');
+        dot.className = `run-map-dot ${kind}`;
+        new kakao.maps.CustomOverlay({ map: map, position: position, content: dot, xAnchor: 0.5, yAnchor: 0.5 });
+    });
+    return map;
+}
+
+function drawRouteMapWhenVisible(box, points, height, tries) {
+    requestAnimationFrame(() => {
+        if (!box.isConnected) {
+            if (tries < 30) drawRouteMapWhenVisible(box, points, height, tries + 1);
+            return;
+        }
+        if (box.offsetWidth === 0) {
+            if (tries < 30) drawRouteMapWhenVisible(box, points, height, tries + 1);
+            return;
+        }
+        try {
+            drawRouteOnMap(box, points, false);
+        } catch (error) {
+            const wrap = box.parentElement;
+            (wrap && wrap.classList.contains('run-route-map-wrap') ? wrap : box).replaceWith(createRouteSvg(points, height));
+        }
+    });
+}
+
+/* ---------- 큰 지도 (화면 전체, 끌기·확대 가능) ---------- */
+function openRouteMapModal(points, run) {
+    closeRouteMapModal();
+
+    const modal = document.createElement('div');
+    modal.id = 'routeMapModal';
+    modal.className = 'route-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', '코스 지도');
+
+    const head = document.createElement('div');
+    head.className = 'route-modal-head';
+    const title = document.createElement('p');
+    title.className = 'route-modal-title';
+    let titleText = '코스 지도';
+    if (run && run.recordDate) {
+        const timeText = run.startedAt ? new Date(run.startedAt).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) : '';
+        titleText = `${formatKoreanDate(run.recordDate)}${timeText ? ' · ' + timeText : ''}`;
+    }
+    title.textContent = titleText;
+    const closeButton = document.createElement('button');
+    closeButton.type = 'button';
+    closeButton.className = 'route-modal-close';
+    closeButton.setAttribute('aria-label', '큰 지도 닫기');
+    const closeIcon = document.createElement('i');
+    closeIcon.className = 'fa-solid fa-xmark';
+    closeIcon.setAttribute('aria-hidden', 'true');
+    closeButton.appendChild(closeIcon);
+    closeButton.addEventListener('click', closeRouteMapModal);
+    head.append(title, closeButton);
+
+    const mapBox = document.createElement('div');
+    mapBox.className = 'route-modal-map';
+    modal.append(head, mapBox);
+
+    if (run) {
+        const stats = document.createElement('div');
+        stats.className = 'run-card-stats route-modal-stats';
+        [
+            [Number(run.distance || 0).toFixed(2), 'km'],
+            [formatRunDuration(run.durationSec), '시간'],
+            [formatRunPace(run.durationSec, run.distance), '페이스'],
+            [Math.round(run.calories || 0).toLocaleString(), 'kcal']
+        ].forEach(([value, label]) => {
+            const cell = document.createElement('div');
+            const valueEl = document.createElement('strong');
+            valueEl.textContent = value;
+            const labelEl = document.createElement('span');
+            labelEl.textContent = label;
+            cell.append(valueEl, labelEl);
+            stats.appendChild(cell);
+        });
+        modal.appendChild(stats);
+    }
+
+    document.body.appendChild(modal);
+    document.body.classList.add('route-modal-open');
+    closeButton.focus();
+    requestAnimationFrame(() => {
+        try {
+            drawRouteOnMap(mapBox, points, true);
+        } catch (error) {
+            mapBox.replaceWith(createRouteSvg(points, 260));
+        }
+    });
+}
+
+// 큰 지도가 열려 있었으면 닫고 true (뒤로가기 처리: app.js 의 handleAppBack)
+function closeRouteMapModal() {
+    const modal = document.getElementById('routeMapModal');
+    if (!modal) return false;
+    modal.remove();
+    document.body.classList.remove('route-modal-open');
+    return true;
+}
+
 // 기록 한 개 카드: 코스 그림 + 거리·시간·페이스·칼로리
 function createRunCard(run, titleText) {
     const card = document.createElement('div');
@@ -143,7 +306,7 @@ function createRunCard(run, titleText) {
         card.appendChild(title);
     }
 
-    card.appendChild(createRouteSvg(run.route, 110));
+    card.appendChild(createRouteView(run.route, 220, run));
 
     const stats = document.createElement('div');
     stats.className = 'run-card-stats';
