@@ -1371,6 +1371,9 @@ function confirmAppExit() {
 
 // 앱이 뒤로가기를 처리했으면 true, 앱을 종료해도 되면 false 를 돌려준다
 function handleAppBack() {
+    // 0. 코스 큰 지도 (js/run-log.js)
+    if (typeof closeRouteMapModal === 'function' && closeRouteMapModal()) return true;
+
     // 1. 초기값 설정 화면: 이전 단계로 (1단계면 종료 확인)
     if (isScreenVisible('onboardingScreen')) {
         if (typeof onboardingStep === 'number' && onboardingStep > 1) {
