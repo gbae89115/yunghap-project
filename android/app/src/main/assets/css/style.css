@@ -170,6 +170,14 @@ body {
 }
 .fc .fc-event-main { padding: 0; }
 
+/* 캘린더 탭 달력 크기 줄이기 (연속 달성 · 타이머까지 스크롤 없이 보이게) */
+#calendarCard .fc .fc-header-toolbar { margin-bottom: 6px; }
+#calendarCard .fc .fc-col-header-cell-cushion { padding: 4px 0; }
+#calendarCard .fc .fc-daygrid-day-frame { min-height: 0; }
+#calendarCard .fc .fc-daygrid-day-number { width: 26px; height: 26px; margin-top: 3px; }
+#calendarCard .fc .fc-daygrid-body-natural .fc-daygrid-day-events,
+#calendarCard .fc .fc-daygrid-day-events { min-height: 10px; margin: 0 0 4px; }
+
 .log-dot { display: block; width: 8px; height: 8px; border-radius: 50%; }
 .log-dot--completed { background: #10b981; }
 .log-dot--partial { background: #f59e0b; }
