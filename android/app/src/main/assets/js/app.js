@@ -1242,6 +1242,8 @@ async function beginSession(account, isFreshLogin) {
     applyBodyProfileToInputs();
     await calculateBodyMetrics(false);
     await loadWorkoutData();
+    // 시연용 계정이면 지난달 예시 기록을 한 번 채운다 (js/demo-data.js)
+    if (typeof fillDemoLastMonth === 'function') await fillDemoLastMonth();
 
     switchTab('tab-today');
     if (isFreshLogin) showToast(`${getDisplayName()} 님, 환영해요!`);
